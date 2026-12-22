@@ -1,345 +1,447 @@
 <!DOCTYPE html>
-<html lang="ms">
+<html lang="ms" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Sistem Gaji Harian & Jadual Cashier</title>
+  <title>Sistem Pengiraan Gaji Harian & Jadual Cashier</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: { 950: '#020617' }
+          }
+        }
+      }
+    };
+  </script>
   <style>
-    body { font-family: 'Inter', sans-serif; }
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    input[type="date"]::-webkit-calendar-picker-indicator,
+    input[type="time"]::-webkit-calendar-picker-indicator {
+      filter: invert(0.85);
+      cursor: pointer;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen pb-14">
-
-  <!-- Bekas Utama -->
-  <div class="max-w-3xl mx-auto px-4 pt-5 space-y-5">
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased pb-16">
+  <div class="max-w-3xl mx-auto px-3 sm:px-5 pt-4 space-y-4">
 
     <!-- Penukar Tab Utama -->
-    <div class="grid grid-cols-2 gap-2 bg-slate-900/90 border border-slate-800 p-1.5 rounded-2xl">
-      <button id="tabBtnGaji" type="button" class="py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 bg-emerald-500 text-slate-950 shadow">
-        <span>$</span> Gaji Harian
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl p-1.5 grid grid-cols-2 gap-1.5 shadow-lg">
+      <button id="tabBtnGaji" type="button" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition bg-emerald-500 text-slate-950 shadow">
+        <span>$</span>
+        <span>Gaji Harian</span>
       </button>
-      <button id="tabBtnCashier" type="button" class="py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 text-slate-300 hover:bg-slate-800">
-        <span>📅</span> Jadual Cashier
+      <button id="tabBtnCashier" type="button" class="py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition text-slate-300 hover:bg-slate-800">
+        <span>📅</span>
+        <span>Jadual Cashier</span>
       </button>
     </div>
 
-    <!-- Bar Status Cloud (Disambungkan ke Firebase) -->
-    <div class="flex items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-slate-900/70 border border-slate-800 text-xs">
+    <!-- Bar Status & Kunci Global -->
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs shadow">
       <div class="flex items-center gap-2 min-w-0">
-        <span id="cloudDot" class="w-2 h-2 rounded-full bg-amber-400 shrink-0"></span>
-        <span id="cloudStatus" class="text-slate-300 truncate">Menyambung ke Firebase...</span>
+        <span id="statusDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+        <span id="statusText" class="text-slate-300 font-medium truncate">Data disimpan secara automatik (Mod Lokal)</span>
       </div>
-      <button id="btnSyncNow" type="button" class="shrink-0 text-[11px] font-semibold px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-emerald-400">
-        Sync
-      </button>
+      <div class="flex items-center gap-2 shrink-0">
+        <span id="lockBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30">Terkunci</span>
+        <button id="btnGlobalLock" type="button" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition">
+          Buka Kunci
+        </button>
+      </div>
     </div>
+
+    <!-- Toast Notifikasi -->
+    <div id="toastBox" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow-2xl border transition-all"></div>
 
     <!-- ==================== TAB 1: GAJI HARIAN ==================== -->
     <section id="viewGaji" class="space-y-4">
 
-      <!-- Kad Header & Kadar Gaji -->
+      <!-- Kad Jam Masa Nyata & Clock In / Clock Out Pantas -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
-        <div class="flex items-start gap-3.5">
-          <div class="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-2xl font-extrabold shrink-0">$</div>
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl py-6 px-4 text-center space-y-1.5">
+          <div id="liveClock" class="text-4xl sm:text-5xl font-extrabold tracking-widest text-white tabular-nums">00:00:00</div>
+          <div id="liveDate" class="text-xs sm:text-sm text-slate-400 font-medium">Selasa, 22 Disember 2026</div>
+          <div id="cycleCountdown" class="text-[11px] text-emerald-400 font-semibold pt-1">Tutup kitaran: -</div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="clockStatusPill" class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700">
+            <span id="clockStatusDot" class="w-2 h-2 rounded-full bg-slate-400"></span>
+            <span id="clockStatusText">Sedia untuk Clock In</span>
+          </span>
+          <span id="activeShiftDuration" class="text-xs font-bold text-emerald-400 tabular-nums hidden">00:00:00</span>
+        </div>
+
+        <!-- Pengiraan Gaji Tengah Berjalan (Live) -->
+        <div id="liveEarningsBox" class="hidden bg-emerald-950/30 border border-emerald-500/40 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+          <div>
+            <div class="text-[11px] font-bold uppercase tracking-wider text-emerald-300">Gaji Tengah Berjalan</div>
+            <div id="liveEarningsSub" class="text-[11px] text-slate-300 mt-0.5 tabular-nums">0.00 jam × RM 9.00/jam</div>
+          </div>
+          <div id="liveEarningsAmount" class="text-2xl font-extrabold text-emerald-400 tabular-nums">RM 0.00</div>
+        </div>
+
+        <p class="text-xs text-slate-400">
+          Tekan butang <span class="font-bold text-emerald-400">CLOCK IN</span> untuk mula merekod masa kerja secara automatik.
+        </p>
+
+        <div class="grid grid-cols-2 gap-3">
+          <button id="btnClockIn" type="button" class="py-3.5 px-4 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg transition">
+            <span>↪</span>
+            <span>CLOCK IN</span>
+          </button>
+          <button id="btnClockOut" type="button" class="py-3.5 px-4 rounded-2xl bg-rose-900/80 hover:bg-rose-800 disabled:opacity-40 disabled:cursor-not-allowed text-rose-200 font-extrabold text-sm flex items-center justify-center gap-2 border border-rose-700/50 shadow-lg transition">
+            <span>↩</span>
+            <span>CLOCK OUT</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Kad Sistem Pengiraan Gaji Harian -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
+        <div class="flex items-start gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-xl font-extrabold shrink-0">
+            $
+          </div>
           <div>
             <h1 class="text-lg sm:text-xl font-extrabold text-white leading-tight">Sistem Pengiraan Gaji Harian</h1>
-            <p id="headerCycleSubtext" class="text-xs text-slate-400 mt-0.5">Pengiraan automatik jam kerja & gaji (kitaran 21hb – 20hb)</p>
+            <p id="headerCycleSub" class="text-xs text-slate-400 mt-0.5">Pengiraan automatik jam kerja & gaji (kitaran 21hb – 20hb)</p>
           </div>
         </div>
 
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
-          <label for="hourlyRateInput" class="block text-xs font-semibold text-slate-300">Kadar Gaji Sejam (RM)</label>
-          <div class="flex items-center gap-2">
-            <div class="relative flex-1">
-              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-emerald-400 font-bold text-sm">RM</span>
-              <input id="hourlyRateInput" type="number" step="0.10" min="0" value="9.00" class="w-full pl-11 pr-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white font-bold text-base focus:outline-none focus:border-emerald-500" />
+        <!-- Kadar Gaji Sejam -->
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
+          <label for="hourlyRateInput" class="block text-xs font-bold text-slate-300">Kadar Gaji Sejam (RM)</label>
+          <div class="flex gap-2">
+            <div class="flex-1 flex items-center bg-slate-900 border border-slate-700 rounded-xl px-3">
+              <span class="text-emerald-400 font-bold text-sm mr-2">RM</span>
+              <input id="hourlyRateInput" type="number" step="0.10" min="0" value="9.00" class="w-full py-2.5 bg-transparent text-white font-bold text-sm focus:outline-none tabular-nums" />
             </div>
-            <button id="btnSaveRate" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition shrink-0">
+            <button id="btnSaveRate" type="button" class="px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold text-xs sm:text-sm transition shrink-0">
               Simpan
             </button>
           </div>
-          <label class="flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none pt-0.5">
-            <input id="applyRateOld" type="checkbox" class="rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-0" />
+          <label class="flex items-center gap-2 text-xs text-slate-400 cursor-pointer select-none">
+            <input id="chkUpdateOldRates" type="checkbox" class="rounded bg-slate-900 border-slate-700 text-emerald-500 focus:ring-0" />
             <span>Kemas kini semua rekod lama dengan kadar baharu</span>
           </label>
         </div>
 
-        <!-- Ringkasan Cashier Hari Ini (Turut dipaparkan di Tab Gaji) -->
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+        <!-- Cashier Hari Ini -->
+        <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-bold tracking-wider uppercase text-slate-400">Cashier Hari Ini</span>
-            <span data-today-cashier-date class="text-xs font-semibold text-emerald-400">-</span>
+            <span id="todayCashierDate" class="text-[11px] font-bold text-emerald-400">-</span>
           </div>
-          <div data-today-cashier-list class="text-slate-400 text-xs">Memuatkan jadual...</div>
+          <div id="todayCashierList" class="flex flex-wrap gap-2 text-xs text-slate-400">
+            Tiada jadual ditetapkan.
+          </div>
         </div>
       </div>
 
       <!-- Kitaran Gaji Bulanan -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-        <div class="flex items-center justify-between gap-2">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
+        <div class="flex items-start justify-between gap-2">
           <div>
             <h2 class="text-sm sm:text-base font-bold text-white">Kitaran Gaji Bulanan</h2>
-            <p id="cycleRangeText" class="text-xs text-emerald-400 font-medium mt-0.5">-</p>
+            <p id="cycleRangeText" class="text-xs text-emerald-400 font-semibold mt-0.5">-</p>
           </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <span id="cycleBadge" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">21hb – 20hb</span>
-            <button id="btnToggleCycleSettings" type="button" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-[11px] font-semibold text-slate-200" title="Ubah tarikh kitaran">⚙️</button>
+          <div class="flex items-center gap-1.5">
+            <span id="cycleBadgeText" class="text-[11px] font-bold px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">21hb – 20hb</span>
+            <button id="btnToggleCycleSettings" type="button" title="Tetapan Kitaran" class="w-8 h-8 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center text-xs transition">
+              ⚙️
+            </button>
           </div>
         </div>
-        <!-- Menu Tetapan Kitaran -->
-        <div id="cycleSettingsPanel" class="hidden bg-slate-950/80 border border-slate-800 rounded-xl p-3 space-y-2.5">
-          <div class="text-xs font-bold text-slate-200">Tetapkan Tarikh Mula &amp; Tamat Kitaran</div>
-          <div class="grid grid-cols-2 gap-2">
+
+        <!-- Panel Tetapan Kitaran -->
+        <div id="cycleSettingsPanel" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2.5">
+          <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label for="cycleStartDaySelect" class="block text-[10px] text-slate-400 mb-1">Tarikh Mula (Bulan Lepas)</label>
-              <select id="cycleStartDaySelect" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"></select>
+              <label for="cycleStartDayInput" class="block text-[11px] font-semibold text-slate-400 mb-1">Hari Mula Kitaran</label>
+              <input id="cycleStartDayInput" type="number" min="1" max="28" value="21" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white focus:outline-none focus:border-emerald-500" />
             </div>
             <div>
-              <label for="cycleEndDaySelect" class="block text-[10px] text-slate-400 mb-1">Tarikh Tamat (Bulan Semasa)</label>
-              <select id="cycleEndDaySelect" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500"></select>
+              <label for="cycleEndDayInput" class="block text-[11px] font-semibold text-slate-400 mb-1">Hari Tamat Kitaran</label>
+              <input id="cycleEndDayInput" type="number" min="1" max="31" value="20" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-white focus:outline-none focus:border-emerald-500" />
             </div>
           </div>
-          <div class="flex items-center justify-between gap-2 pt-0.5">
-            <p class="text-[11px] text-slate-400">Contoh: Mula <strong class="text-slate-200">25hb</strong> – Tamat <strong class="text-slate-200">24hb</strong> (auto-simpan ke Firebase).</p>
-            <button id="btnSaveCycleSettings" type="button" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shrink-0">Simpan</button>
-          </div>
+          <button id="btnSaveCycleSettings" type="button" class="w-full py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 text-slate-950 font-bold text-xs transition">
+            Simpan Tetapan Kitaran
+          </button>
         </div>
 
         <!-- Navigasi Bulan Kitaran -->
         <div class="flex items-center gap-2">
-          <button id="btnPrevCycle" type="button" class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 hover:bg-slate-800 text-slate-200 font-bold text-xs">&lt;</button>
-          <select id="cycleSelect" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-bold text-white focus:outline-none focus:border-emerald-500"></select>
-          <button id="btnNextCycle" type="button" class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 hover:bg-slate-800 text-slate-200 font-bold text-xs">&gt;</button>
+          <button id="btnPrevCycle" type="button" class="w-9 h-9 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-white font-bold text-sm transition">&lt;</button>
+          <select id="cycleSelect" class="flex-1 py-2 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-emerald-500"></select>
+          <button id="btnNextCycle" type="button" class="w-9 h-9 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-white font-bold text-sm transition">&gt;</button>
         </div>
 
-        <!-- Statistik Ringkas Kitaran -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Jumlah Hari</div>
-            <div id="statDays" class="text-lg font-extrabold text-white mt-0.5">0</div>
-            <div id="statDaysSub" class="text-[10px] text-slate-400 mt-0.5">-</div>
+        <!-- Statistik Ringkas -->
+        <div class="grid grid-cols-2 gap-3">
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Jumlah Hari</div>
+            <div id="statDays" class="text-2xl font-extrabold text-white mt-1 tabular-nums">0</div>
+            <div id="statDaysSub" class="text-[11px] text-slate-500 mt-0.5">-</div>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Jumlah Jam</div>
-            <div id="statHours" class="text-lg font-extrabold text-white mt-0.5">0.00</div>
-            <div id="statHoursSub" class="text-[10px] text-slate-400 mt-0.5">-</div>
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Jumlah Jam</div>
+            <div id="statHours" class="text-2xl font-extrabold text-white mt-1 tabular-nums">0.00</div>
+            <div id="statHoursSub" class="text-[11px] text-slate-500 mt-0.5">-</div>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Anggaran Gaji</div>
-            <div id="statPay" class="text-lg font-extrabold text-emerald-400 mt-0.5">RM 0.00</div>
-            <div class="text-[10px] text-slate-400 mt-0.5">Kitaran semasa</div>
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Anggaran Gaji</div>
+            <div id="statPay" class="text-2xl font-extrabold text-emerald-400 mt-1 tabular-nums">RM 0.00</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Kitaran semasa</div>
           </div>
-          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
-            <div class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Purata Harian</div>
-            <div id="statAvg" class="text-lg font-extrabold text-indigo-300 mt-0.5">RM 0.00</div>
-            <div id="statAvgSub" class="text-[10px] text-slate-400 mt-0.5">0.00 jam / hari</div>
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-bold uppercase text-slate-400">Purata Harian</div>
+            <div id="statAvg" class="text-2xl font-extrabold text-indigo-300 mt-1 tabular-nums">RM 0.00</div>
+            <div id="statAvgSub" class="text-[11px] text-slate-500 mt-0.5">0.00 jam / hari</div>
           </div>
         </div>
       </div>
 
-      <!-- Borang Tambah Rekod -->
+      <!-- Kalendar Kitaran (1 Bulan Penuh Bulan Semasa) -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-        <h2 class="text-sm sm:text-base font-bold text-white">Tambah Rekod Kerja</h2>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <label for="recDate" class="block text-[11px] text-slate-400 mb-1">Tarikh</label>
-            <input id="recDate" type="date" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            <div class="flex flex-wrap items-center gap-2">
+              <h2 class="text-sm sm:text-base font-bold text-white">Kalendar Bulanan</h2>
+              <span id="calendarMonthBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">-</span>
+            </div>
+            <p class="text-[11px] text-slate-400 mt-0.5">Tekan mana-mana tarikh untuk pilih dalam borang rekod</p>
+          </div>
+          <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Ada Rekod
+          </span>
+        </div>
+        <!-- Kawalan Pilihan Bulan Kalendar -->
+        <div class="flex items-center gap-2">
+          <button id="btnPrevCalMonth" type="button" class="w-9 h-9 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-white font-bold text-sm transition">&lt;</button>
+          <select id="calMonthSelect" class="flex-1 py-2 px-3 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-emerald-500"></select>
+          <button id="btnNextCalMonth" type="button" class="w-9 h-9 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-white font-bold text-sm transition">&gt;</button>
+        </div>
+        <div id="cycleCalendarGrid" class="space-y-2"></div>
+      </div>
+
+      <!-- Tambah Rekod Kerja -->
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5 shadow-xl">
+        <h2 class="text-sm sm:text-base font-bold text-white">Tambah Rekod Kerja</h2>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="recDate" class="block text-xs font-semibold text-slate-400 mb-1">Tarikh</label>
+            <input id="recDate" type="date" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-emerald-500" />
           </div>
           <div>
-            <label for="recHours" class="block text-[11px] text-slate-400 mb-1">Jumlah Jam</label>
-            <input id="recHours" type="number" step="0.25" min="0" placeholder="Contoh: 6 atau 8" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
+            <label for="recHours" class="block text-xs font-semibold text-slate-400 mb-1">Jumlah Jam</label>
+            <input id="recHours" type="number" step="0.25" min="0" placeholder="Contoh: 6 atau 8" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label for="recStartTime" class="block text-xs font-semibold text-slate-400 mb-1">Masa Clock In (Pilihan)</label>
+            <input id="recStartTime" type="time" value="17:00" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label for="recEndTime" class="block text-xs font-semibold text-slate-400 mb-1">Masa Clock Out (Pilihan)</label>
+            <input id="recEndTime" type="time" value="23:00" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm font-semibold text-white focus:outline-none focus:border-emerald-500" />
           </div>
         </div>
         <div>
-          <label for="recNote" class="block text-[11px] text-slate-400 mb-1">Nota (Pilihan)</label>
-          <input id="recNote" type="text" placeholder="Contoh: Syif Biasa / OT" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:outline-none focus:border-emerald-500" />
+          <label for="recNote" class="block text-xs font-semibold text-slate-400 mb-1">Nota (Pilihan)</label>
+          <input id="recNote" type="text" placeholder="Contoh: Syif Biasa / OT" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs sm:text-sm text-white focus:outline-none focus:border-emerald-500" />
         </div>
-        <button id="btnAddRecord" type="button" class="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+        <div id="recPreview" class="hidden px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300"></div>
+        <button id="btnAddRecord" type="button" class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-extrabold text-sm transition shadow-lg">
           + Tambah Rekod
         </button>
       </div>
 
       <!-- Senarai Rekod Kerja -->
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm sm:text-base font-bold text-white">Senarai Rekod</h2>
-          <span id="recordsCountBadge" class="text-[11px] text-slate-400">0 rekod</span>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <h2 class="text-sm sm:text-base font-bold text-white">Senarai Rekod</h2>
+            <span id="recordsCycleTitle" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">-</span>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <select id="recordsCycleSelect" class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-bold text-slate-200 focus:outline-none focus:border-emerald-500"></select>
+            <span id="recordsCountBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300">0 rekod</span>
+          </div>
         </div>
         <div id="recordsList" class="space-y-2 text-xs text-slate-400">Tiada rekod dalam kitaran ini.</div>
       </div>
     </section>
 
     <!-- ==================== TAB 2: JADUAL CASHIER ==================== -->
-    <section id="viewCashier" class="space-y-4 hidden">
-
-      <!-- Kad Header Cashier -->
+    <section id="viewCashier" class="hidden space-y-4">
       <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 shadow-xl">
-        <div class="flex items-start justify-between gap-2">
+        <div class="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div class="text-[11px] font-bold tracking-wider uppercase text-emerald-400">LS Mart • Cashier</div>
-            <h1 class="text-xl font-extrabold text-white mt-0.5">Jadual Cashier</h1>
-            <span id="lockBadge" class="inline-block mt-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">Terkunci</span>
+            <h2 class="text-base sm:text-lg font-extrabold text-white">Jadual Mingguan (Isnin – Ahad)</h2>
+            <p id="weekRangeText" class="text-xs text-emerald-400 font-semibold mt-0.5">-</p>
           </div>
-          <div class="flex items-center gap-2 shrink-0">
-            <button id="btnManageStaff" type="button" class="w-10 h-10 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center justify-center" title="Urus Staff">
-              ⚙️
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="btnManageStaff" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+              Urus Staff
             </button>
-            <button id="btnToggleLock" type="button" class="px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-200 font-bold text-xs">
-              Buka Kunci
+            <button id="btnExpandAll" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+              Buka Semua
+            </button>
+            <button id="btnCollapseAll" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 transition">
+              Tutup Semua
             </button>
           </div>
         </div>
 
-        <!-- Cashier Hari Ini -->
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[11px] font-bold tracking-wider uppercase text-slate-400">Cashier Hari Ini</span>
-            <span data-today-cashier-date class="text-xs font-semibold text-emerald-400">-</span>
-          </div>
-          <div data-today-cashier-list class="text-slate-400 text-xs">Belum ditetapkan untuk hari ini.</div>
+        <!-- Navigasi Minggu -->
+        <div class="flex items-center gap-2">
+          <button id="btnPrevWeek" type="button" class="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white">&lt;</button>
+          <button id="btnThisWeek" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white">Minggu Ini</button>
+          <button id="btnNextWeek" type="button" class="px-3 py-1.5 rounded-xl bg-slate-950 hover:bg-slate-800 border border-slate-800 text-xs font-bold text-white">&gt;</button>
         </div>
 
         <!-- Petunjuk Warna Status -->
-        <div class="flex flex-wrap items-center gap-2 text-[10px] font-semibold">
-          <span class="px-2 py-0.5 rounded border bg-slate-900 border-slate-700 text-emerald-400">Syif Kerja</span>
-          <span class="px-2 py-0.5 rounded border bg-indigo-950/60 border-indigo-500/50 text-indigo-300">FULL</span>
-          <span class="px-2 py-0.5 rounded border bg-rose-950/60 border-rose-500/50 text-rose-300">OFF / CUTI / MC</span>
-          <span class="px-2 py-0.5 rounded border bg-amber-950/50 border-amber-500/50 text-amber-300">AL / EL / COD</span>
-        </div>
-      </div>
-
-      <!-- Jadual Mingguan (Isnin - Ahad) -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 class="text-sm sm:text-base font-bold text-white">Jadual Mingguan (Isnin – Ahad)</h2>
-            <p id="weekRangeText" class="text-xs text-emerald-400 font-medium mt-0.5">-</p>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <button id="btnExpandAllDays" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:bg-slate-800 text-[11px] font-semibold text-slate-200">Buka Semua</button>
-            <button id="btnCollapseAllDays" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 hover:bg-slate-800 text-[11px] font-semibold text-slate-200">Tutup Semua</button>
-          </div>
-        </div>
-        <div class="flex items-center gap-2">
-          <button id="btnPrevWeek" type="button" class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 hover:bg-slate-800 text-slate-200 font-bold text-xs">&lt;</button>
-          <button id="btnThisWeek" type="button" class="px-4 py-2 rounded-xl bg-slate-950 border border-slate-800 hover:bg-slate-800 text-white font-bold text-xs">Minggu Ini</button>
-          <button id="btnNextWeek" type="button" class="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-800 hover:bg-slate-800 text-slate-200 font-bold text-xs">&gt;</button>
+        <div class="flex flex-wrap gap-2 text-[11px] font-bold">
+          <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-emerald-400">Syif Biasa</span>
+          <span class="px-2.5 py-1 rounded-lg bg-indigo-500/20 border border-indigo-500/40 text-indigo-300">FULL</span>
+          <span class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-500/40 text-rose-300">OFF / MC</span>
+          <span class="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-500/40 text-amber-300">COD</span>
         </div>
 
-        <datalist id="shiftPresetsDatalist">
-          <option value="8-5PM"></option>
-          <option value="12-10PM"></option>
-          <option value="6-10PM"></option>
-          <option value="FULL"></option>
-          <option value="OFF"></option>
-          <option value="CUTI"></option>
-          <option value="MC"></option>
-          <option value="AL"></option>
-          <option value="EL"></option>
-          <option value="COD"></option>
-        </datalist>
-
-        <div id="weekDaysContainer" class="space-y-3"></div>
-      </div>
-
-      <!-- Rekod Jadual Yang Lepas -->
-      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xl">
-        <div class="flex items-center justify-between gap-2">
-          <h2 class="text-sm sm:text-base font-bold text-white">Rekod Jadual Minggu Lepas</h2>
-          <select id="pastWeekFilter" class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs text-slate-200">
-            <option value="ALL">Semua</option>
-          </select>
-        </div>
-        <div id="pastWeeksList" class="space-y-2 text-xs text-slate-400">Tiada rekod minggu lepas.</div>
+        <!-- Senarai Hari -->
+        <div id="weeklyScheduleList" class="space-y-3"></div>
       </div>
     </section>
+
   </div>
 
-  <!-- Modal Urus Staff -->
-  <div id="staffModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 p-4">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-4 shadow-2xl">
+  <!-- Modal PIN -->
+  <div id="pinModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-xs bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-base font-bold text-white">Urus Senarai Staff</h3>
-        <button id="btnCloseStaffModal" type="button" class="text-slate-400 hover:text-white text-xl font-bold leading-none">&times;</button>
+        <h3 class="text-sm font-extrabold text-white">Masukkan PIN</h3>
+        <button id="btnClosePinModal" type="button" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
       </div>
-      <div class="flex gap-2">
-        <input id="newStaffName" type="text" placeholder="Nama staff baharu" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm text-white" />
-        <button id="btnAddStaff" type="button" class="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">Tambah</button>
+      <input id="pinInput" type="password" inputmode="numeric" maxlength="6" class="w-full px-3 py-3 rounded-xl bg-slate-950 border border-emerald-500/70 text-center text-lg font-extrabold tracking-widest text-white focus:outline-none focus:border-emerald-400" />
+      <p id="pinErrorMsg" class="hidden text-center text-xs font-bold text-rose-400">PIN salah. Sila cuba lagi.</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button id="btnCancelPin" type="button" class="py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition">Batal</button>
+        <button id="btnConfirmPin" type="button" class="py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-extrabold text-xs transition">Buka Kunci</button>
       </div>
-      <div id="staffListContainer" class="max-h-60 overflow-y-auto space-y-1.5"></div>
     </div>
   </div>
 
-  <!-- Toast Mesej -->
-  <div id="toastBox" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl bg-slate-800 border border-slate-700 text-white text-xs font-semibold shadow-2xl"></div>
+  <!-- Modal Urus Staff -->
+  <div id="staffModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-sm font-extrabold text-white">Urus Senarai Staff</h3>
+        <button id="btnCloseStaffModal" type="button" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
+      </div>
+      <div class="flex gap-2">
+        <input id="newStaffNameInput" type="text" placeholder="Nama staff baharu" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500" />
+        <button id="btnAddStaffName" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">Tambah</button>
+      </div>
+      <div id="staffModalList" class="space-y-2 max-h-60 overflow-y-auto"></div>
+    </div>
+  </div>
 
-  <script type="module">
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
-    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
-    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+  <script>
+    // ==================== KONSTANTA & DATA ASAS ====================
+    const STORAGE_KEY = 'sistem_gaji_ls_mart_v2';
+    const MASTER_PIN = '1234';
+    const DAYS_SHORT = ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab'];
+    const DAYS_FULL = ['Ahad', 'Isnin', 'Selasa', 'Rabu', 'Khamis', 'Jumaat', 'Sabtu'];
+    const MONTHS_SHORT = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+    const MONTHS_FULL = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
 
-    // Konfigurasi Firebase LS Mart
-    const firebaseConfig = {
-      apiKey: "AIzaSyCS-qKgWpgoeoRoCvyPjPicmlJ8ukjDZug",
-      authDomain: "ls-mart-88344.firebaseapp.com",
-      projectId: "ls-mart-88344",
-      storageBucket: "ls-mart-88344.firebasestorage.app",
-      messagingSenderId: "394202369957",
-      appId: "1:394202369957:web:290014618c17aab247e24c",
-      measurementId: "G-TRWQEMD9CZ"
+    const DEFAULT_STATE = {
+      hourlyRate: 9.0,
+      cycleStartDay: 21,
+      cycleEndDay: 20,
+      activeClockIn: null, // ISO string
+      staffList: ['SANTHIEYAAH', 'FARAH', 'NORINA(PT)', 'HASRUL(PT)', 'RABIATUL(TG)'],
+      workRecords: [], // { id, date, hours, startTime, endTime, rate, note }
+      schedules: {}, // { 'YYYY-MM-DD': [ { name, shift } ] }
+      dayNotes: {} // { 'YYYY-MM-DD': 'teks catatan harian' }
     };
 
-    const APP_ID = "ls-mart-cashier-v1";
-    let db = null;
-    let authUser = null;
-
-    // Data Lalai (Akan disegerakkan dengan Firestore)
-    let hourlyRate = 9.00;
-    let cycleStartDay = 21; // Lalai: kitaran 21hb - 20hb
-    let cycleEndDay = 20;
-    let workRecords = [];
-    let cashierStaff = ["SANTHIEYAAH", "HASRUL(PT)", "RABIATUL(TG)", "FARAH", "NORINA(PT)"];
-    let cashierSchedule = {
-      "2026-12-21": [
-        { staff: "SANTHIEYAAH", shift: "8-5PM" },
-        { staff: "HASRUL(PT)", shift: "6-10PM" },
-        { staff: "RABIATUL(TG)", shift: "12-10PM" },
-        { staff: "FARAH", shift: "OFF" },
-        { staff: "NORINA(PT)", shift: "6-10PM" }
-      ]
-    };
-
-    let isLocked = true;
-    let currentCycleEnd = getCycleForDate(new Date());
-    let currentWeekStart = getMonday(new Date());
-    // Kosong secara lalai: semua hari papar ringkasan padat apabila terkunci/selesai edit
+    let state = loadState();
+    let isUnlocked = false;
     let expandedDays = new Set();
+    let expandedNotes = new Set();
+    const nowInit = new Date();
+    let currentCycleEnd = getCycleEndForDate(nowInit, state.cycleStartDay, state.cycleEndDay);
+    let currentCalMonth = { year: nowInit.getFullYear(), month: nowInit.getMonth() };
+    let currentWeekMonday = getMonday(nowInit);
 
-    // Helper tarikh
-    const MONTHS_SHORT = ["Jan","Feb","Mac","Apr","Mei","Jun","Jul","Ogo","Sep","Okt","Nov","Dis"];
-    const DAYS_SHORT = ["Ahd","Isn","Sel","Rab","Kha","Jum","Sab"];
-    const DAYS_FULL = ["Ahad","Isnin","Selasa","Rabu","Khamis","Jumaat","Sabtu"];
+    // ==================== FUNGSI BANTUAN ====================
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return structuredClone(DEFAULT_STATE);
+        const parsed = JSON.parse(raw);
+        return {
+          ...structuredClone(DEFAULT_STATE),
+          ...parsed,
+          staffList: Array.isArray(parsed.staffList) && parsed.staffList.length ? parsed.staffList : [...DEFAULT_STATE.staffList],
+          workRecords: Array.isArray(parsed.workRecords) ? parsed.workRecords : [],
+          schedules: parsed.schedules && typeof parsed.schedules === 'object' ? parsed.schedules : {},
+          dayNotes: parsed.dayNotes && typeof parsed.dayNotes === 'object' ? parsed.dayNotes : {}
+        };
+      } catch (e) {
+        return structuredClone(DEFAULT_STATE);
+      }
+    }
 
-    function toISODate(d) {
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('Gagal menyimpan data lokal.', 'error');
+      }
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toastBox');
+      box.textContent = msg;
+      box.className = 'fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-xl text-xs font-bold shadow-2xl border transition-all ';
+      if (type === 'error') {
+        box.className += 'bg-rose-950 text-rose-200 border-rose-700';
+      } else {
+        box.className += 'bg-emerald-950 text-emerald-200 border-emerald-700';
+      }
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    function toDateKey(d) {
       const y = d.getFullYear();
       const m = String(d.getMonth() + 1).padStart(2, '0');
       const day = String(d.getDate()).padStart(2, '0');
       return `${y}-${m}-${day}`;
     }
-    function parseISODate(iso) {
-      const [y, m, d] = iso.split('-').map(Number);
+
+    function parseDateKey(key) {
+      const [y, m, d] = key.split('-').map(Number);
       return new Date(y, m - 1, d);
     }
-    function formatShortDate(iso) {
-      const d = parseISODate(iso);
-      return `${DAYS_SHORT[d.getDay()]}, ${d.getDate()} ${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+
+    function formatTimeHM(d) {
+      return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
     }
-    function formatDM(iso) {
-      const d = parseISODate(iso);
-      return `${d.getDate()}/${d.getMonth() + 1}`;
-    }
+
     function getMonday(date) {
       const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
       const day = d.getDay();
@@ -347,452 +449,677 @@
       d.setDate(d.getDate() + diff);
       return d;
     }
-    function getCycleForDate(date) {
-      // Kitaran bermula pada cycleStartDay bulan sebelum hingga (cycleStartDay - 1) bulan semasa
+
+    function getCycleEndForDate(date, startDay, endDay) {
       const y = date.getFullYear();
       const m = date.getMonth();
-      if (cycleStartDay === 1) return { year: y, month: m };
-      if (date.getDate() >= cycleStartDay) {
+      const d = date.getDate();
+      if (startDay > endDay && d >= startDay) {
         const next = new Date(y, m + 1, 1);
         return { year: next.getFullYear(), month: next.getMonth() };
       }
       return { year: y, month: m };
     }
-    function getCycleBounds(year, month) {
-      if (cycleStartDay === 1 && cycleEndDay === 31) {
-        const start = new Date(year, month, 1);
-        const end = new Date(year, month + 1, 0);
-        return { start, end, startISO: toISODate(start), endISO: toISODate(end) };
+
+    function getCycleRange(year, month) {
+      const sDay = Number(state.cycleStartDay) || 21;
+      const eDay = Number(state.cycleEndDay) || 20;
+      let start, end;
+      if (sDay > eDay) {
+        start = new Date(year, month - 1, sDay);
+        end = new Date(year, month, eDay, 23, 59, 59);
+      } else {
+        start = new Date(year, month, sDay);
+        const lastDay = new Date(year, month + 1, 0).getDate();
+        end = new Date(year, month, Math.min(eDay, lastDay), 23, 59, 59);
       }
-      const start = new Date(year, month - 1, cycleStartDay);
-      const lastDayOfEndMonth = new Date(year, month + 1, 0).getDate();
-      const clampedEndDay = Math.min(cycleEndDay, lastDayOfEndMonth);
-      const end = new Date(year, month, clampedEndDay);
-      return { start, end, startISO: toISODate(start), endISO: toISODate(end) };
-    }
-    function getCycleLabelText() {
-      if (cycleStartDay === 1 && cycleEndDay === 31) return '1hb – hujung bulan';
-      return `${cycleStartDay}hb – ${cycleEndDay}hb`;
-    }
-    function populateCycleStartDaySelect() {
-      const startSel = document.getElementById('cycleStartDaySelect');
-      const endSel = document.getElementById('cycleEndDaySelect');
-      if (startSel) {
-        startSel.innerHTML = '';
-        for (let d = 1; d <= 31; d++) {
-          const opt = document.createElement('option');
-          opt.value = d;
-          opt.textContent = `${d}hb`;
-          if (d === cycleStartDay) opt.selected = true;
-          startSel.appendChild(opt);
-        }
-      }
-      if (endSel) {
-        endSel.innerHTML = '';
-        for (let d = 1; d <= 31; d++) {
-          const opt = document.createElement('option');
-          opt.value = d;
-          opt.textContent = d === 31 ? '31hb / Hujung' : `${d}hb`;
-          if (d === cycleEndDay) opt.selected = true;
-          endSel.appendChild(opt);
-        }
-      }
-    }
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, s => ({
-        '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
-      }[s]));
-    }
-    function showToast(msg) {
-      const box = document.getElementById('toastBox');
-      box.textContent = msg;
-      box.classList.remove('hidden');
-      clearTimeout(window._toastTimer);
-      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 2600);
-    }
-    function setCloudStatus(ok, text) {
-      document.getElementById('cloudDot').className = `w-2 h-2 rounded-full shrink-0 ${ok ? 'bg-emerald-400' : 'bg-amber-400'}`;
-      document.getElementById('cloudStatus').textContent = text;
+      return { start, end };
     }
 
-    // Mengesan warna kotak berdasarkan status syif / cuti
-    function getShiftBadgeStyle(shiftText) {
-      const val = String(shiftText || '').trim().toUpperCase();
-      if (val === 'FULL') {
+    function calcHoursFromTimes(startTime, endTime) {
+      if (!startTime || !endTime) return null;
+      const [sh, sm] = startTime.split(':').map(Number);
+      const [eh, em] = endTime.split(':').map(Number);
+      let startMin = sh * 60 + sm;
+      let endMin = eh * 60 + em;
+      if (endMin < startMin) endMin += 24 * 60;
+      return (endMin - startMin) / 60;
+    }
+
+    function getShiftChipClasses(shiftRaw) {
+      const s = (shiftRaw || '').toUpperCase().trim();
+      if (s === 'OFF' || s === 'MC' || s === 'CUTI') {
         return {
-          box: 'bg-indigo-950/60 border-indigo-500/60',
-          name: 'text-indigo-200',
-          shift: 'text-indigo-300',
-          input: 'bg-indigo-950/45 border-indigo-500/60 text-indigo-300 font-bold'
+          wrap: 'bg-rose-500/15 border-rose-500/40 text-rose-100',
+          time: 'text-rose-300'
         };
       }
-      if (val === 'OFF' || val === 'CUTI' || val === 'MC') {
+      if (s === 'COD') {
         return {
-          box: 'bg-rose-950/60 border-rose-500/60',
-          name: 'text-rose-200',
-          shift: 'text-rose-400',
-          input: 'bg-rose-950/45 border-rose-500/60 text-rose-300 font-bold'
+          wrap: 'bg-amber-500/15 border-amber-500/40 text-amber-100',
+          time: 'text-amber-300'
         };
       }
-      if (val === 'AL' || val === 'EL' || val === 'COD') {
+      if (s === 'FULL') {
         return {
-          box: 'bg-amber-950/50 border-amber-500/60',
-          name: 'text-amber-200',
-          shift: 'text-amber-400',
-          input: 'bg-amber-950/40 border-amber-500/60 text-amber-300 font-bold'
+          wrap: 'bg-indigo-500/20 border-indigo-500/50 text-indigo-100',
+          time: 'text-indigo-300'
         };
       }
       return {
-        box: 'bg-slate-900 border-slate-800',
-        name: 'text-white',
-        shift: 'text-emerald-400',
-        input: 'bg-slate-950 border-slate-700 text-white'
+        wrap: 'bg-slate-900 border-slate-700 text-slate-100',
+        time: 'text-emerald-400'
       };
     }
 
-    function getDaySlots(iso) {
-      const raw = cashierSchedule[iso];
-      if (Array.isArray(raw)) return raw;
-      if (raw && (raw.staff || raw.shift)) return [{ staff: raw.staff || '', shift: raw.shift || '' }];
-      return [];
+    // ==================== KAWALAN KUNCI & PIN ====================
+    function applyLockUI() {
+      const badge = document.getElementById('lockBadge');
+      const btn = document.getElementById('btnGlobalLock');
+      if (isUnlocked) {
+        badge.textContent = 'Dibuka';
+        badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        btn.textContent = 'Kunci Semula';
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-rose-600 hover:bg-rose-500 text-white transition';
+      } else {
+        badge.textContent = 'Terkunci';
+        badge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-full bg-rose-500/15 text-rose-300 border border-rose-500/30';
+        btn.textContent = 'Buka Kunci';
+        btn.className = 'px-3 py-1.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white transition';
+        expandedDays.clear();
+      }
+
+      document.getElementById('btnSaveRate').disabled = !isUnlocked;
+      document.getElementById('btnSaveCycleSettings').disabled = !isUnlocked;
+      document.getElementById('btnAddRecord').disabled = !isUnlocked;
+      document.getElementById('btnClockIn').disabled = !isUnlocked || Boolean(state.activeClockIn);
+      document.getElementById('btnClockOut').disabled = !isUnlocked || !state.activeClockIn;
+
+      renderGaji();
+      renderWeeklySchedule();
     }
 
-    // Simpan ke Firestore
-    async function saveCloudState() {
-      if (!db || !authUser) return;
-      try {
-        const ref = doc(db, 'artifacts', APP_ID, 'public', 'data', 'appState', 'main');
-        await setDoc(ref, {
-          hourlyRate,
-          cycleStartDay,
-          cycleEndDay,
-          workRecords,
-          cashierStaff,
-          cashierSchedule,
-          updatedAt: new Date().toISOString()
-        });
-        setCloudStatus(true, 'Disimpan ke Firebase (ls-mart-88344)');
-      } catch (e) {
-        setCloudStatus(false, 'Ralat simpan: ' + e.message);
+    function openPinModal() {
+      const modal = document.getElementById('pinModal');
+      const input = document.getElementById('pinInput');
+      const err = document.getElementById('pinErrorMsg');
+      input.value = '';
+      err.classList.add('hidden');
+      modal.classList.remove('hidden');
+      setTimeout(() => input.focus(), 50);
+    }
+
+    function closePinModal() {
+      document.getElementById('pinModal').classList.add('hidden');
+    }
+
+    function verifyPinAndUnlock() {
+      const val = document.getElementById('pinInput').value.trim();
+      if (val === MASTER_PIN) {
+        isUnlocked = true;
+        closePinModal();
+        applyLockUI();
+        showToast('Kunci dibuka!');
+      } else {
+        document.getElementById('pinErrorMsg').classList.remove('hidden');
+        document.getElementById('pinInput').value = '';
+        document.getElementById('pinInput').focus();
       }
     }
 
-    // Render Tab
-    function switchTab(tab) {
-      const isGaji = tab === 'gaji';
-      document.getElementById('viewGaji').classList.toggle('hidden', !isGaji);
-      document.getElementById('viewCashier').classList.toggle('hidden', isGaji);
-      document.getElementById('tabBtnGaji').className = `py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 ${isGaji ? 'bg-emerald-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'}`;
-      document.getElementById('tabBtnCashier').className = `py-2.5 px-3 rounded-xl text-sm font-bold transition flex items-center justify-center gap-2 ${!isGaji ? 'bg-emerald-500 text-slate-950 shadow' : 'text-slate-300 hover:bg-slate-800'}`;
+    // ==================== JAM MASA NYATA & COUNTDOWN ====================
+    function updateLiveClockAndCountdown() {
+      const now = new Date();
+      const hh = String(now.getHours()).padStart(2, '0');
+      const mm = String(now.getMinutes()).padStart(2, '0');
+      const ss = String(now.getSeconds()).padStart(2, '0');
+      document.getElementById('liveClock').textContent = `${hh}:${mm}:${ss}`;
+      document.getElementById('liveDate').textContent = `${DAYS_FULL[now.getDay()]}, ${now.getDate()} ${MONTHS_FULL[now.getMonth()]} ${now.getFullYear()}`;
+
+      const { end } = getCycleRange(currentCycleEnd.year, currentCycleEnd.month);
+      const diffMs = end.getTime() - now.getTime();
+      const cdEl = document.getElementById('cycleCountdown');
+      if (diffMs > 0) {
+        const days = Math.floor(diffMs / 86400000);
+        const hrs = Math.floor((diffMs % 86400000) / 3600000);
+        cdEl.textContent = `Tutup kitaran dalam ${days} hari ${hrs} jam`;
+      } else {
+        cdEl.textContent = 'Kitaran ini telah tamat';
+      }
+
+      // Status Clock In aktif
+      const pill = document.getElementById('clockStatusPill');
+      const dot = document.getElementById('clockStatusDot');
+      const txt = document.getElementById('clockStatusText');
+      const dur = document.getElementById('activeShiftDuration');
+      const earnBox = document.getElementById('liveEarningsBox');
+      const earnAmount = document.getElementById('liveEarningsAmount');
+      const earnSub = document.getElementById('liveEarningsSub');
+
+      if (state.activeClockIn) {
+        const start = new Date(state.activeClockIn);
+        const elapsedSec = Math.max(0, Math.floor((now.getTime() - start.getTime()) / 1000));
+        const eh = String(Math.floor(elapsedSec / 3600)).padStart(2, '0');
+        const em = String(Math.floor((elapsedSec % 3600) / 60)).padStart(2, '0');
+        const es = String(elapsedSec % 60).padStart(2, '0');
+        const elapsedHours = elapsedSec / 3600;
+        const rate = Number(state.hourlyRate || 0);
+        const runningPay = elapsedHours * rate;
+
+        pill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        txt.textContent = `Aktif sejak ${formatTimeHM(start)}`;
+        dur.textContent = `${eh}:${em}:${es}`;
+        dur.classList.remove('hidden');
+
+        if (earnBox && earnAmount && earnSub) {
+          earnAmount.textContent = `RM ${runningPay.toFixed(2)}`;
+          earnSub.textContent = `${elapsedHours.toFixed(2)} jam × RM ${rate.toFixed(2)}/jam`;
+          earnBox.classList.remove('hidden');
+        }
+      } else {
+        pill.className = 'inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-300 border border-slate-700';
+        dot.className = 'w-2 h-2 rounded-full bg-slate-400';
+        txt.textContent = 'Sedia untuk Clock In';
+        dur.classList.add('hidden');
+        if (earnBox) earnBox.classList.add('hidden');
+      }
     }
 
-    // Render Pilihan Kitaran
+    // ==================== RENDER GAJI HARIAN ====================
     function populateCycleSelect() {
       const sel = document.getElementById('cycleSelect');
+      const recSel = document.getElementById('recordsCycleSelect');
       sel.innerHTML = '';
+      if (recSel) recSel.innerHTML = '';
       for (let i = -6; i <= 6; i++) {
         const d = new Date(currentCycleEnd.year, currentCycleEnd.month + i, 1);
+        const val = `${d.getFullYear()}-${d.getMonth()}`;
+        const label = `${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+        const opt = document.createElement('option');
+        opt.value = val;
+        opt.textContent = label;
+        if (i === 0) opt.selected = true;
+        sel.appendChild(opt);
+        if (recSel) {
+          const opt2 = document.createElement('option');
+          opt2.value = val;
+          opt2.textContent = label;
+          if (i === 0) opt2.selected = true;
+          recSel.appendChild(opt2);
+        }
+      }
+    }
+
+    function renderTodayCashier() {
+      const today = new Date();
+      const key = toDateKey(today);
+      document.getElementById('todayCashierDate').textContent = `${DAYS_SHORT[today.getDay()]}, ${today.getDate()} ${MONTHS_SHORT[today.getMonth()]} ${today.getFullYear()}`;
+      const list = state.schedules[key] || [];
+      const container = document.getElementById('todayCashierList');
+      if (!list.length) {
+        container.innerHTML = '<span class="text-slate-500">Tiada jadual ditetapkan.</span>';
+        return;
+      }
+      container.innerHTML = list.map(r => {
+        const cls = getShiftChipClasses(r.shift);
+        return `
+          <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border ${cls.wrap} text-xs font-bold">
+            <span>${r.name || '(Kosong)'}</span>
+            <span class="${cls.time}">${r.shift || '-'}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function populateCalMonthSelect() {
+      const sel = document.getElementById('calMonthSelect');
+      if (!sel) return;
+      sel.innerHTML = '';
+      for (let i = -12; i <= 12; i++) {
+        const d = new Date(currentCalMonth.year, currentCalMonth.month + i, 1);
         const opt = document.createElement('option');
         opt.value = `${d.getFullYear()}-${d.getMonth()}`;
-        opt.textContent = `${MONTHS_SHORT[d.getMonth()]} ${d.getFullYear()}`;
+        opt.textContent = `${MONTHS_FULL[d.getMonth()]} ${d.getFullYear()}`;
         if (i === 0) opt.selected = true;
         sel.appendChild(opt);
       }
     }
 
-    // Render Gaji & Statistik
-    function renderGaji() {
-      document.getElementById('hourlyRateInput').value = Number(hourlyRate).toFixed(2);
-      const cycleText = getCycleLabelText();
-      document.getElementById('headerCycleSubtext').textContent = `Pengiraan automatik jam kerja & gaji (kitaran ${cycleText})`;
-      document.getElementById('cycleBadge').textContent = cycleText;
-      const { startISO, endISO } = getCycleBounds(currentCycleEnd.year, currentCycleEnd.month);
-      document.getElementById('cycleRangeText').textContent = `${formatShortDate(startISO).slice(5)} – ${formatShortDate(endISO).slice(5)}`;
-      const cycleLabel = `${MONTHS_SHORT[currentCycleEnd.month]} ${currentCycleEnd.year}`;
+    function renderCycleCalendar() {
+      const today = new Date();
+      const y = currentCalMonth.year;
+      const m = currentCalMonth.month;
+      document.getElementById('calendarMonthBadge').textContent = `${MONTHS_FULL[m]} ${y}`;
+      const sel = document.getElementById('calMonthSelect');
+      if (sel) sel.value = `${y}-${m}`;
 
-      const filtered = workRecords
-        .filter(r => r.date >= startISO && r.date <= endISO)
+      const firstDay = new Date(y, m, 1);
+      const lastDay = new Date(y, m + 1, 0).getDate();
+      const startWeekday = firstDay.getDay() === 0 ? 6 : firstDay.getDay() - 1; // Isn = 0
+
+      // Kira jam per tarikh
+      const hoursByDate = {};
+      state.workRecords.forEach(r => {
+        hoursByDate[r.date] = (hoursByDate[r.date] || 0) + Number(r.hours || 0);
+      });
+
+      const headers = ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Ahd']
+        .map(h => `<div class="text-center text-[11px] font-bold text-slate-400 py-1">${h}</div>`).join('');
+
+      let cells = '';
+      for (let i = 0; i < startWeekday; i++) {
+        cells += `<div class="h-12 rounded-xl bg-slate-950/30"></div>`;
+      }
+
+      const todayKey = toDateKey(today);
+      for (let d = 1; d <= lastDay; d++) {
+        const key = `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+        const hrs = hoursByDate[key] || 0;
+        const isToday = key === todayKey;
+        let boxClass = 'bg-slate-950 border-slate-800 text-slate-300';
+        if (hrs > 0) boxClass = 'bg-emerald-950/60 border-emerald-500/60 text-emerald-200';
+        if (isToday) boxClass += ' ring-1 ring-emerald-400';
+        cells += `
+          <button type="button" data-cal-date="${key}" class="h-12 rounded-xl border ${boxClass} hover:border-emerald-400 flex flex-col items-center justify-center transition">
+            <span class="text-xs font-extrabold ${isToday ? 'text-emerald-400' : ''}">${d}</span>
+            <span class="text-[10px] font-bold ${hrs > 0 ? 'text-emerald-400' : 'text-slate-600'}">${hrs > 0 ? hrs.toFixed(1).replace(/\.0$/, '') + 'j' : '-'}</span>
+          </button>
+        `;
+      }
+
+      const grid = document.getElementById('cycleCalendarGrid');
+      grid.innerHTML = `<div class="grid grid-cols-7 gap-1.5">${headers}${cells}</div>`;
+      grid.querySelectorAll('[data-cal-date]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.getElementById('recDate').value = btn.getAttribute('data-cal-date');
+          document.getElementById('recDate').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        });
+      });
+    }
+
+    function renderGaji() {
+      const { start, end } = getCycleRange(currentCycleEnd.year, currentCycleEnd.month);
+      const cycleLabel = `${MONTHS_SHORT[currentCycleEnd.month]} ${currentCycleEnd.year}`;
+      document.getElementById('cycleBadgeText').textContent = `${state.cycleStartDay}hb – ${state.cycleEndDay}hb`;
+      document.getElementById('headerCycleSub').textContent = `Pengiraan automatik jam kerja & gaji (kitaran ${state.cycleStartDay}hb – ${state.cycleEndDay}hb)`;
+      document.getElementById('cycleRangeText').textContent =
+        `${start.getDate()} ${MONTHS_SHORT[start.getMonth()]} ${start.getFullYear()} – ${end.getDate()} ${MONTHS_SHORT[end.getMonth()]} ${end.getFullYear()}`;
+      document.getElementById('hourlyRateInput').value = Number(state.hourlyRate).toFixed(2);
+
+      const filtered = state.workRecords
+        .filter(r => {
+          const dt = parseDateKey(r.date);
+          return dt >= new Date(start.getFullYear(), start.getMonth(), start.getDate()) && dt <= end;
+        })
         .sort((a, b) => b.date.localeCompare(a.date));
 
       const uniqueDays = new Set(filtered.map(r => r.date)).size;
-      const totalHours = filtered.reduce((sum, r) => sum + Number(r.hours || 0), 0);
-      const totalPay = filtered.reduce((sum, r) => sum + Number(r.hours || 0) * Number(r.rate ?? hourlyRate), 0);
-      const avgPay = uniqueDays ? totalPay / uniqueDays : 0;
-      const avgHours = uniqueDays ? totalHours / uniqueDays : 0;
+      const totalHours = filtered.reduce((acc, r) => acc + Number(r.hours || 0), 0);
+      const totalPay = filtered.reduce((acc, r) => acc + Number(r.hours || 0) * Number(r.rate ?? state.hourlyRate), 0);
+      const avgPay = uniqueDays > 0 ? totalPay / uniqueDays : 0;
+      const avgHours = uniqueDays > 0 ? totalHours / uniqueDays : 0;
 
-      document.getElementById('statDays').textContent = uniqueDays;
+      document.getElementById('statDays').textContent = String(uniqueDays);
       document.getElementById('statDaysSub').textContent = `Dalam ${cycleLabel}`;
       document.getElementById('statHours').textContent = totalHours.toFixed(2);
-      document.getElementById('statHoursSub').textContent = `Kadar RM ${Number(hourlyRate).toFixed(2)}/jam`;
+      document.getElementById('statHoursSub').textContent = `Kadar RM ${Number(state.hourlyRate).toFixed(2)}/jam`;
       document.getElementById('statPay').textContent = `RM ${totalPay.toFixed(2)}`;
       document.getElementById('statAvg').textContent = `RM ${avgPay.toFixed(2)}`;
       document.getElementById('statAvgSub').textContent = `${avgHours.toFixed(2)} jam / hari`;
       document.getElementById('recordsCountBadge').textContent = `${filtered.length} rekod`;
 
+      const recCycleTitle = document.getElementById('recordsCycleTitle');
+      if (recCycleTitle) recCycleTitle.textContent = cycleLabel;
+      const recSel = document.getElementById('recordsCycleSelect');
+      if (recSel) recSel.value = `${currentCycleEnd.year}-${currentCycleEnd.month}`;
+
       const listEl = document.getElementById('recordsList');
       if (!filtered.length) {
-        listEl.innerHTML = '<div class="text-xs text-slate-500 py-2">Tiada rekod dalam kitaran ini.</div>';
-        return;
-      }
-      listEl.innerHTML = filtered.map(r => {
-        const pay = Number(r.hours || 0) * Number(r.rate ?? hourlyRate);
-        return `
-          <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-950/70 border border-slate-800">
-            <div class="min-w-0">
-              <div class="text-xs font-bold text-white">${formatShortDate(r.date)}</div>
-              <div class="text-[11px] text-slate-400 truncate">${Number(r.hours).toFixed(2)} jam • RM ${Number(r.rate ?? hourlyRate).toFixed(2)}/jam ${r.note ? '• ' + escapeHtml(r.note) : ''}</div>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="text-xs font-extrabold text-emerald-400">RM ${pay.toFixed(2)}</span>
-              <button type="button" data-del-rec="${escapeHtml(r.id)}" class="w-7 h-7 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 font-bold">×</button>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      listEl.querySelectorAll('[data-del-rec]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          workRecords = workRecords.filter(r => r.id !== btn.dataset.delRec);
-          renderGaji();
-          saveCloudState();
-          showToast('Rekod dipadam.');
-        });
-      });
-    }
-
-    // Render Cashier Hari Ini (guna warna automatik cuti)
-    function renderCashierToday() {
-      const todayISO = toISODate(new Date());
-      const dateText = formatShortDate(todayISO);
-      document.querySelectorAll('[data-today-cashier-date]').forEach(el => el.textContent = dateText);
-
-      const slots = getDaySlots(todayISO).filter(s => (s.staff && s.staff.trim()) || (s.shift && s.shift.trim()));
-      document.querySelectorAll('[data-today-cashier-list]').forEach(box => {
-        if (!slots.length) {
-          box.className = 'text-slate-400 text-xs';
-          box.innerHTML = 'Belum ditetapkan untuk hari ini.';
-          return;
-        }
-        box.className = 'grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-xs text-slate-300';
-        box.innerHTML = slots.map(s => {
-          const st = getShiftBadgeStyle(s.shift);
-          return `<div class="flex items-center justify-between gap-1.5 px-2.5 py-2 rounded-lg border min-w-0 ${st.box}"><span class="font-bold truncate text-[11px] ${st.name}">${escapeHtml(s.staff || '-')}</span><span class="text-[10px] font-bold shrink-0 ${st.shift}">${escapeHtml(s.shift || '-')}</span></div>`;
-        }).join('');
-      });
-    }
-
-    // Render Jadual Mingguan
-    function renderCashierWeek() {
-      const badge = document.getElementById('lockBadge');
-      const lockBtn = document.getElementById('btnToggleLock');
-      badge.textContent = isLocked ? 'Terkunci' : 'Mod Edit Aktif';
-      badge.className = `inline-block mt-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${isLocked ? 'bg-amber-500/20 text-amber-300 border-amber-500/30' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'}`;
-      lockBtn.textContent = isLocked ? 'Buka Kunci' : 'Kunci Semula';
-
-      const end = new Date(currentWeekStart);
-      end.setDate(end.getDate() + 6);
-      document.getElementById('weekRangeText').textContent = `${formatShortDate(toISODate(currentWeekStart))} – ${formatShortDate(toISODate(end))}`;
-
-      const todayISO = toISODate(new Date());
-      const container = document.getElementById('weekDaysContainer');
-      const html = [];
-
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(currentWeekStart);
-        d.setDate(d.getDate() + i);
-        const iso = toISODate(d);
-        const isToday = iso === todayISO;
-        const isExpanded = !isLocked && expandedDays.has(iso);
-        const slots = getDaySlots(iso);
-        const filledSlots = slots.filter(s => (s.staff && s.staff.trim()) || (s.shift && s.shift.trim()));
-
-        // Ringkasan padat apabila ditutup (collapsed)
-        const summaryHtml = filledSlots.length
-          ? `<div class="flex flex-wrap gap-1 pt-0.5">${filledSlots.map(s => {
-              const st = getShiftBadgeStyle(s.shift);
-              return `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[10px] font-semibold ${st.box}"><span class="${st.name}">${escapeHtml(s.staff || '-')}</span><span class="${st.shift}">${escapeHtml(s.shift || '-')}</span></span>`;
-            }).join('')}</div>`
-          : `<div class="text-[11px] text-slate-500">Tiada staff dijadualkan</div>`;
-
-        const rowsHtml = slots.length ? slots.map((slot, sIdx) => {
-          const st = getShiftBadgeStyle(slot.shift);
-          const opts = ['<option value="">-- Pilih Staff --</option>'];
-          cashierStaff.forEach(name => opts.push(`<option value="${escapeHtml(name)}" ${slot.staff === name ? 'selected' : ''}>${escapeHtml(name)}</option>`));
+        listEl.innerHTML = '<div class="py-4 text-center text-slate-500">Tiada rekod dalam kitaran ini.</div>';
+      } else {
+        listEl.innerHTML = filtered.map(r => {
+          const dt = parseDateKey(r.date);
+          const dateStr = `${DAYS_SHORT[dt.getDay()]}, ${dt.getDate()} ${MONTHS_SHORT[dt.getMonth()]} ${dt.getFullYear()}`;
+          const timeRange = (r.startTime && r.endTime) ? `${r.startTime} → ${r.endTime} • ` : '';
+          const pay = Number(r.hours) * Number(r.rate ?? state.hourlyRate);
           return `
-            <div class="flex items-center gap-2 p-2 rounded-xl border ${st.box}">
-              <span class="text-[10px] font-bold text-slate-500 w-4 text-center">${sIdx + 1}</span>
-              <select data-iso="${iso}" data-idx="${sIdx}" data-field="staff" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs text-white" ${isLocked ? 'disabled' : ''}>${opts.join('')}</select>
-              <input type="text" list="shiftPresetsDatalist" data-iso="${iso}" data-idx="${sIdx}" data-field="shift" value="${escapeHtml(slot.shift)}" placeholder="Masa / MC / OFF" class="w-28 sm:w-36 px-2.5 py-2 rounded-lg border text-xs ${st.input}" ${isLocked ? 'disabled' : ''} />
-              <button type="button" data-del-slot="${iso}" data-slot-idx="${sIdx}" class="shrink-0 w-8 h-8 rounded-lg bg-rose-600/20 hover:bg-rose-600/40 text-rose-300 font-bold text-sm disabled:opacity-40" ${isLocked ? 'disabled' : ''}>×</button>
+            <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-xs sm:text-sm font-bold text-white">${dateStr}</div>
+                <div class="text-[11px] text-slate-400 mt-0.5 truncate">
+                  ${timeRange}${Number(r.hours).toFixed(2)} jam • RM ${Number(r.rate ?? state.hourlyRate).toFixed(2)}/jam${r.note ? ' • ' + r.note : ''}
+                </div>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0">
+                <span class="text-xs sm:text-sm font-extrabold text-emerald-400 tabular-nums">RM ${pay.toFixed(2)}</span>
+                <button type="button" data-del-rec="${r.id}" ${!isUnlocked ? 'disabled' : ''} class="w-7 h-7 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 disabled:opacity-30 disabled:cursor-not-allowed text-rose-300 font-bold text-sm transition">&times;</button>
+              </div>
             </div>
           `;
-        }).join('') : '<div class="text-xs text-slate-500 py-1">Tiada staff ditambah. Tekan + Tambah Staff.</div>';
-
-        html.push(`
-          <div class="rounded-2xl p-3 space-y-2 border transition ${isToday ? 'bg-emerald-950/15 border-emerald-500/40' : 'bg-slate-950/60 border-slate-800'}">
-            <div data-toggle-day="${iso}" class="flex items-center justify-between gap-2 ${isLocked ? '' : 'cursor-pointer'} select-none">
-              <div class="flex items-center gap-2 min-w-0">
-                ${isLocked ? '' : `<span class="text-xs font-bold text-slate-400 w-4 text-center">${isExpanded ? '▾' : '▸'}</span>`}
-                <span class="text-sm font-bold text-emerald-400">${DAYS_FULL[d.getDay()]}</span>
-                <span class="text-xs text-slate-400">${formatDM(iso)}</span>
-                ${isToday ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950">Hari Ini</span>' : ''}
-                <span class="text-[10px] font-semibold text-slate-400">(${filledSlots.length})</span>
-              </div>
-              <button type="button" data-add-slot="${iso}" class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 border border-indigo-500/30 disabled:opacity-40" ${isLocked ? 'disabled' : ''}>+ Tambah Staff</button>
-            </div>
-            ${isExpanded ? `<div class="space-y-1.5 pt-1">${rowsHtml}</div>` : summaryHtml}
-          </div>
-        `);
-      }
-
-      container.innerHTML = html.join('');
-
-      container.querySelectorAll('[data-toggle-day]').forEach(hdr => {
-        hdr.addEventListener('click', (e) => {
-          if (isLocked || e.target.closest('[data-add-slot]')) return;
-          const iso = hdr.dataset.toggleDay;
-          if (expandedDays.has(iso)) expandedDays.delete(iso);
-          else expandedDays.add(iso);
-          renderCashierWeek();
-        });
-      });
-
-      container.querySelectorAll('[data-add-slot]').forEach(btn => {
-        btn.addEventListener('click', (e) => {
-          e.stopPropagation();
-          if (isLocked) return;
-          const iso = btn.dataset.addSlot;
-          expandedDays.add(iso);
-          const slots = getDaySlots(iso).map(s => ({ ...s }));
-          slots.push({ staff: '', shift: '' });
-          cashierSchedule[iso] = slots;
-          renderCashierWeek();
-          saveCloudState();
-        });
-      });
-      container.querySelectorAll('[data-del-slot]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          if (isLocked) return;
-          const iso = btn.dataset.delSlot, idx = Number(btn.dataset.slotIdx);
-          const slots = getDaySlots(iso).map(s => ({ ...s }));
-          slots.splice(idx, 1);
-          cashierSchedule[iso] = slots;
-          renderCashierToday();
-          renderCashierWeek();
-          populatePastWeeks();
-          saveCloudState();
-        });
-      });
-      container.querySelectorAll('select[data-iso], input[data-iso]').forEach(el => {
-        el.addEventListener('change', () => {
-          if (isLocked) return;
-          const iso = el.dataset.iso, idx = Number(el.dataset.idx), field = el.dataset.field;
-          const slots = getDaySlots(iso).map(s => ({ ...s }));
-          if (!slots[idx]) return;
-          slots[idx][field] = el.value.trim();
-          cashierSchedule[iso] = slots;
-          renderCashierToday();
-          renderCashierWeek();
-          populatePastWeeks();
-          saveCloudState();
-        });
-      });
-    }
-
-    // Rekod Jadual Minggu Lepas
-    function populatePastWeeks() {
-      const grouped = {};
-      Object.keys(cashierSchedule).forEach(iso => {
-        const slots = getDaySlots(iso).filter(s => s.staff || s.shift);
-        if (!slots.length) return;
-        const mon = toISODate(getMonday(parseISODate(iso)));
-        if (!grouped[mon]) {
-          const sun = new Date(parseISODate(mon));
-          sun.setDate(sun.getDate() + 6);
-          grouped[mon] = { key: mon, label: `${formatDM(mon)} – ${formatDM(toISODate(sun))}`, days: [] };
-        }
-        grouped[mon].days.push({ iso, slots });
-      });
-
-      const weeks = Object.values(grouped).sort((a, b) => b.key.localeCompare(a.key));
-      const filter = document.getElementById('pastWeekFilter');
-      const prev = filter.value || 'ALL';
-      filter.innerHTML = '<option value="ALL">Semua</option>' + weeks.map(w => `<option value="${w.key}">${w.label}</option>`).join('');
-      if ([...filter.options].some(o => o.value === prev)) filter.value = prev;
-
-      const list = document.getElementById('pastWeeksList');
-      const chosen = filter.value === 'ALL' ? weeks : weeks.filter(w => w.key === filter.value);
-      if (!chosen.length) {
-        list.innerHTML = 'Tiada rekod jadual.';
-        return;
-      }
-      list.innerHTML = chosen.map(w => {
-        const dayItems = w.days.sort((a, b) => a.iso.localeCompare(b.iso)).map(d => {
-          const text = d.slots.map(s => {
-            const st = getShiftBadgeStyle(s.shift);
-            return `<span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border text-[11px] mr-1 mb-1 ${st.box}"><span class="font-semibold ${st.name}">${escapeHtml(s.staff || '-')}</span><span class="${st.shift}">(${escapeHtml(s.shift || '-')})</span></span>`;
-          }).join('');
-          return `<div class="text-xs text-slate-300"><span class="font-bold text-white mr-1">${formatDM(d.iso)}:</span>${text}</div>`;
         }).join('');
-        return `<div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3 space-y-1.5"><div class="text-xs font-bold text-emerald-400">Minggu ${w.label}</div>${dayItems}</div>`;
-      }).join('');
+
+        listEl.querySelectorAll('[data-del-rec]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            if (!isUnlocked) return;
+            const id = btn.getAttribute('data-del-rec');
+            state.workRecords = state.workRecords.filter(x => x.id !== id);
+            saveState();
+            renderGaji();
+            renderCycleCalendar();
+            showToast('Rekod dipadam.');
+          });
+        });
+      }
+
+      renderTodayCashier();
+      renderCycleCalendar();
     }
 
-    // Modal Staff
+    function updateRecPreview() {
+      const start = document.getElementById('recStartTime').value;
+      const end = document.getElementById('recEndTime').value;
+      const hrsInput = document.getElementById('recHours');
+      const prev = document.getElementById('recPreview');
+      const calc = calcHoursFromTimes(start, end);
+      if (calc !== null) {
+        hrsInput.value = calc.toFixed(2);
+      }
+      const hrs = parseFloat(hrsInput.value);
+      if (!isNaN(hrs) && hrs > 0) {
+        const pay = hrs * Number(state.hourlyRate);
+        prev.textContent = `Pratonton: ${hrs.toFixed(2)} jam × RM ${Number(state.hourlyRate).toFixed(2)} = RM ${pay.toFixed(2)}`;
+        prev.classList.remove('hidden');
+      } else {
+        prev.classList.add('hidden');
+      }
+    }
+
+    // ==================== RENDER JADUAL CASHIER ====================
+    function renderWeeklySchedule() {
+      const container = document.getElementById('weeklyScheduleList');
+      const todayKey = toDateKey(new Date());
+      const sunday = new Date(currentWeekMonday);
+      sunday.setDate(currentWeekMonday.getDate() + 6);
+      document.getElementById('weekRangeText').textContent =
+        `${DAYS_SHORT[currentWeekMonday.getDay()]}, ${currentWeekMonday.getDate()} ${MONTHS_SHORT[currentWeekMonday.getMonth()]} ${currentWeekMonday.getFullYear()} – ${DAYS_SHORT[sunday.getDay()]}, ${sunday.getDate()} ${MONTHS_SHORT[sunday.getMonth()]} ${sunday.getFullYear()}`;
+
+      let html = '';
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(currentWeekMonday);
+        d.setDate(currentWeekMonday.getDate() + i);
+        const key = toDateKey(d);
+        const isToday = key === todayKey;
+        const rows = state.schedules[key] || [];
+        const isExpanded = isUnlocked && expandedDays.has(key);
+        const dayNoteText = (state.dayNotes && state.dayNotes[key]) || '';
+        const hasNote = dayNoteText.trim().length > 0;
+        const isNoteOpen = expandedNotes.has(key);
+
+        const chipsHtml = rows.length
+          ? rows.map(r => {
+              const cls = getShiftChipClasses(r.shift);
+              return `
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border ${cls.wrap} text-[11px] font-bold">
+                  <span>${r.name || '(Kosong)'}</span>
+                  <span class="${cls.time}">${r.shift || '-'}</span>
+                </div>
+              `;
+            }).join('')
+          : '<span class="text-[11px] text-slate-500">Tiada staff ditetapkan.</span>';
+
+        const editRowsHtml = rows.map((r, idx) => {
+          const opts = ['<option value="">-- Pilih Staff --</option>']
+            .concat(state.staffList.map(n => `<option value="${n}" ${n === r.name ? 'selected' : ''}>${n}</option>`))
+            .join('');
+          return `
+            <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-xl p-2">
+              <span class="text-[11px] font-bold text-slate-500 w-4 text-center">${idx + 1}</span>
+              <select data-sched-date="${key}" data-sched-idx="${idx}" data-field="name" class="flex-1 min-w-0 px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500">
+                ${opts}
+              </select>
+              <input data-sched-date="${key}" data-sched-idx="${idx}" data-field="shift" type="text" value="${r.shift || ''}" list="shiftPresets" placeholder="Masa / FULL / OFF" class="w-28 px-2.5 py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500" />
+              <button type="button" data-sched-del="${key}" data-sched-idx="${idx}" class="w-8 h-8 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 font-bold text-sm shrink-0">&times;</button>
+            </div>
+          `;
+        }).join('');
+
+        html += `
+          <div class="rounded-2xl border ${isToday ? 'border-emerald-500/50 bg-emerald-950/10' : 'border-slate-800 bg-slate-950'} p-3.5 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <button type="button" data-toggle-day="${key}" class="flex items-center gap-2 text-left min-w-0">
+                <span class="text-xs sm:text-sm font-extrabold text-emerald-400">${DAYS_FULL[d.getDay()]}</span>
+                <span class="text-xs font-semibold text-slate-400">${d.getDate()}/${d.getMonth() + 1}</span>
+                ${isToday ? '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500 text-slate-950">Hari Ini</span>' : ''}
+                <span class="text-[11px] font-bold text-slate-500">(${rows.length})</span>
+              </button>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button type="button" data-toggle-note="${key}" class="px-2.5 py-1 rounded-lg ${hasNote ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-slate-900 text-slate-400 border-slate-700 hover:text-slate-200'} border text-[11px] font-bold transition shrink-0">
+                  📝 ${hasNote ? 'Ada Nota' : 'Nota'}
+                </button>
+                <button type="button" data-add-staff-day="${key}" class="px-2.5 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/40 text-indigo-300 border border-indigo-500/30 text-[11px] font-bold transition shrink-0">
+                  + Tambah Staff
+                </button>
+              </div>
+            </div>
+            ${isExpanded
+              ? `<div class="space-y-2 pt-1">${editRowsHtml || '<div class="text-xs text-slate-500">Tekan + Tambah Staff untuk mula.</div>'}</div>`
+              : `<div class="flex flex-wrap gap-1.5">${chipsHtml}</div>`
+            }
+            ${isNoteOpen ? `
+              <div class="pt-2 border-t border-slate-800/80 space-y-1.5">
+                <label class="block text-[11px] font-bold text-amber-300">Catatan Harian (${d.getDate()}/${d.getMonth() + 1})</label>
+                <textarea data-day-note-input="${key}" rows="2" ${!isUnlocked ? 'readonly' : ''} placeholder="${isUnlocked ? 'Tulis catatan hari ini...' : 'Buka kunci PIN untuk menulis atau ubah catatan.'}" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-slate-100 placeholder-slate-500 focus:outline-none focus:border-amber-400">${dayNoteText}</textarea>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
+      container.innerHTML = html + `
+        <datalist id="shiftPresets">
+          <option value="FULL"></option>
+          <option value="OFF"></option>
+          <option value="MC"></option>
+          <option value="COD"></option>
+          <option value="8-5PM"></option>
+          <option value="12-10PM"></option>
+          <option value="5-10PM"></option>
+          <option value="6-10PM"></option>
+        </datalist>
+      `;
+
+      // Events
+      container.querySelectorAll('[data-toggle-day]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-toggle-day');
+          if (!isUnlocked) {
+            openPinModal();
+            return;
+          }
+          if (expandedDays.has(key)) expandedDays.delete(key);
+          else expandedDays.add(key);
+          renderWeeklySchedule();
+        });
+      });
+
+      container.querySelectorAll('[data-toggle-note]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-toggle-note');
+          if (expandedNotes.has(key)) expandedNotes.delete(key);
+          else expandedNotes.add(key);
+          renderWeeklySchedule();
+        });
+      });
+
+      container.querySelectorAll('[data-day-note-input]').forEach(ta => {
+        ta.addEventListener('input', () => {
+          if (!isUnlocked) return;
+          const key = ta.getAttribute('data-day-note-input');
+          if (!state.dayNotes) state.dayNotes = {};
+          state.dayNotes[key] = ta.value;
+          saveState();
+        });
+      });
+
+      container.querySelectorAll('[data-add-staff-day]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (!isUnlocked) {
+            openPinModal();
+            return;
+          }
+          const key = btn.getAttribute('data-add-staff-day');
+          if (!state.schedules[key]) state.schedules[key] = [];
+          state.schedules[key].push({ name: '', shift: '' });
+          expandedDays.add(key);
+          saveState();
+          renderWeeklySchedule();
+          renderTodayCashier();
+        });
+      });
+
+      container.querySelectorAll('[data-field]').forEach(el => {
+        el.addEventListener('change', () => {
+          const key = el.getAttribute('data-sched-date');
+          const idx = Number(el.getAttribute('data-sched-idx'));
+          const field = el.getAttribute('data-field');
+          if (state.schedules[key] && state.schedules[key][idx]) {
+            state.schedules[key][idx][field] = el.value;
+            saveState();
+            renderTodayCashier();
+          }
+        });
+      });
+
+      container.querySelectorAll('[data-sched-del]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-sched-del');
+          const idx = Number(btn.getAttribute('data-sched-idx'));
+          if (state.schedules[key]) {
+            state.schedules[key].splice(idx, 1);
+            saveState();
+            renderWeeklySchedule();
+            renderTodayCashier();
+          }
+        });
+      });
+    }
+
     function renderStaffModal() {
-      const box = document.getElementById('staffListContainer');
-      box.innerHTML = cashierStaff.map((name, idx) => `
-        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs">
-          <span class="font-semibold text-white">${escapeHtml(name)}</span>
-          <button type="button" data-del-staff="${idx}" class="text-rose-400 hover:text-rose-300 font-bold">Padam</button>
+      const list = document.getElementById('staffModalList');
+      list.innerHTML = state.staffList.map((name, idx) => `
+        <div class="flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
+          <span class="text-xs font-bold text-white">${name}</span>
+          <button type="button" data-del-staff="${idx}" class="text-rose-400 hover:text-rose-300 text-sm font-bold">&times;</button>
         </div>
       `).join('');
-      box.querySelectorAll('[data-del-staff]').forEach(btn => {
+      list.querySelectorAll('[data-del-staff]').forEach(btn => {
         btn.addEventListener('click', () => {
-          cashierStaff.splice(Number(btn.dataset.delStaff), 1);
+          const idx = Number(btn.getAttribute('data-del-staff'));
+          state.staffList.splice(idx, 1);
+          saveState();
           renderStaffModal();
-          renderCashierWeek();
-          saveCloudState();
+          renderWeeklySchedule();
         });
       });
     }
 
-    // Event Listeners
-    document.getElementById('tabBtnGaji').addEventListener('click', () => switchTab('gaji'));
-    document.getElementById('tabBtnCashier').addEventListener('click', () => switchTab('cashier'));
-
-    document.getElementById('btnSaveRate').addEventListener('click', () => {
-      const val = parseFloat(document.getElementById('hourlyRateInput').value);
-      if (isNaN(val) || val < 0) return showToast('Kadar gaji tidak sah.');
-      hourlyRate = val;
-      if (document.getElementById('applyRateOld').checked) {
-        workRecords = workRecords.map(r => ({ ...r, rate: hourlyRate }));
-      }
-      renderGaji();
-      saveCloudState();
-      showToast('Kadar gaji disimpan.');
+    // ==================== EVENT LISTENERS ====================
+    document.getElementById('tabBtnGaji').addEventListener('click', () => {
+      document.getElementById('viewGaji').classList.remove('hidden');
+      document.getElementById('viewCashier').classList.add('hidden');
+      document.getElementById('tabBtnGaji').className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition bg-emerald-500 text-slate-950 shadow';
+      document.getElementById('tabBtnCashier').className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition text-slate-300 hover:bg-slate-800';
     });
 
-    document.getElementById('btnAddRecord').addEventListener('click', () => {
-      const date = document.getElementById('recDate').value;
-      const hours = parseFloat(document.getElementById('recHours').value);
-      const note = document.getElementById('recNote').value.trim();
-      if (!date) return showToast('Sila pilih tarikh.');
-      if (isNaN(hours) || hours <= 0) return showToast('Sila masukkan jumlah jam yang sah.');
-      workRecords.push({
-        id: 'rec_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        date,
+    document.getElementById('tabBtnCashier').addEventListener('click', () => {
+      document.getElementById('viewCashier').classList.remove('hidden');
+      document.getElementById('viewGaji').classList.add('hidden');
+      document.getElementById('tabBtnCashier').className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition bg-emerald-500 text-slate-950 shadow';
+      document.getElementById('tabBtnGaji').className = 'py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition text-slate-300 hover:bg-slate-800';
+      renderWeeklySchedule();
+    });
+
+    document.getElementById('btnGlobalLock').addEventListener('click', () => {
+      if (isUnlocked) {
+        isUnlocked = false;
+        applyLockUI();
+        showToast('Sistem telah dikunci.');
+      } else {
+        openPinModal();
+      }
+    });
+
+    document.getElementById('btnConfirmPin').addEventListener('click', verifyPinAndUnlock);
+    document.getElementById('btnCancelPin').addEventListener('click', closePinModal);
+    document.getElementById('btnClosePinModal').addEventListener('click', closePinModal);
+    document.getElementById('pinInput').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') verifyPinAndUnlock();
+    });
+
+    document.getElementById('btnClockIn').addEventListener('click', () => {
+      if (!isUnlocked) { openPinModal(); return; }
+      state.activeClockIn = new Date().toISOString();
+      saveState();
+      applyLockUI();
+      updateLiveClockAndCountdown();
+      showToast('Berjaya Clock In!');
+    });
+
+    document.getElementById('btnClockOut').addEventListener('click', () => {
+      if (!isUnlocked || !state.activeClockIn) return;
+      const start = new Date(state.activeClockIn);
+      const end = new Date();
+      const hours = Math.max(0.25, Number(((end - start) / 3600000).toFixed(2)));
+      state.workRecords.push({
+        id: 'rec_' + Date.now(),
+        date: toDateKey(start),
         hours,
-        rate: hourlyRate,
-        note
+        startTime: formatTimeHM(start),
+        endTime: formatTimeHM(end),
+        rate: Number(state.hourlyRate),
+        note: 'Clock In/Out Automatik'
       });
-      document.getElementById('recHours').value = '';
-      document.getElementById('recNote').value = '';
-      currentCycleEnd = getCycleForDate(parseISODate(date));
-      populateCycleSelect();
+      state.activeClockIn = null;
+      saveState();
+      applyLockUI();
+      updateLiveClockAndCountdown();
+      showToast(`Clock Out direkod (${hours.toFixed(2)} jam).`);
+    });
+
+    document.getElementById('btnSaveRate').addEventListener('click', () => {
+      if (!isUnlocked) return;
+      const val = parseFloat(document.getElementById('hourlyRateInput').value);
+      if (isNaN(val) || val < 0) return;
+      state.hourlyRate = val;
+      if (document.getElementById('chkUpdateOldRates').checked) {
+        state.workRecords.forEach(r => { r.rate = val; });
+        document.getElementById('chkUpdateOldRates').checked = false;
+      }
+      saveState();
       renderGaji();
-      saveCloudState();
-      showToast('Rekod ditambah.');
+      showToast(`Kadar dikemas kini ke RM ${val.toFixed(2)}/jam.`);
+    });
+
+    document.getElementById('btnToggleCycleSettings').addEventListener('click', () => {
+      document.getElementById('cycleSettingsPanel').classList.toggle('hidden');
+    });
+
+    document.getElementById('btnSaveCycleSettings').addEventListener('click', () => {
+      if (!isUnlocked) return;
+      const s = parseInt(document.getElementById('cycleStartDayInput').value, 10);
+      const e = parseInt(document.getElementById('cycleEndDayInput').value, 10);
+      if (s >= 1 && s <= 28 && e >= 1 && e <= 31) {
+        state.cycleStartDay = s;
+        state.cycleEndDay = e;
+        currentCycleEnd = getCycleEndForDate(new Date(), s, e);
+        saveState();
+        populateCycleSelect();
+        renderGaji();
+        updateLiveClockAndCountdown();
+        document.getElementById('cycleSettingsPanel').classList.add('hidden');
+        showToast('Tetapan kitaran disimpan.');
+      }
     });
 
     document.getElementById('btnPrevCycle').addEventListener('click', () => {
@@ -800,146 +1127,158 @@
       currentCycleEnd = { year: d.getFullYear(), month: d.getMonth() };
       populateCycleSelect();
       renderGaji();
+      updateLiveClockAndCountdown();
     });
+
     document.getElementById('btnNextCycle').addEventListener('click', () => {
       const d = new Date(currentCycleEnd.year, currentCycleEnd.month + 1, 1);
       currentCycleEnd = { year: d.getFullYear(), month: d.getMonth() };
       populateCycleSelect();
       renderGaji();
+      updateLiveClockAndCountdown();
     });
+
     document.getElementById('cycleSelect').addEventListener('change', (e) => {
       const [y, m] = e.target.value.split('-').map(Number);
       currentCycleEnd = { year: y, month: m };
       renderGaji();
+      updateLiveClockAndCountdown();
     });
 
-    document.getElementById('btnToggleCycleSettings').addEventListener('click', () => {
-      populateCycleStartDaySelect();
-      document.getElementById('cycleSettingsPanel').classList.toggle('hidden');
-    });
-    document.getElementById('btnSaveCycleSettings').addEventListener('click', () => {
-      const startVal = parseInt(document.getElementById('cycleStartDaySelect').value, 10);
-      const endVal = parseInt(document.getElementById('cycleEndDaySelect').value, 10);
-      if (isNaN(startVal) || startVal < 1 || startVal > 31) return;
-      if (isNaN(endVal) || endVal < 1 || endVal > 31) return;
-      cycleStartDay = startVal;
-      cycleEndDay = endVal;
-      currentCycleEnd = getCycleForDate(new Date());
+    document.getElementById('recordsCycleSelect').addEventListener('change', (e) => {
+      const [y, m] = e.target.value.split('-').map(Number);
+      currentCycleEnd = { year: y, month: m };
       populateCycleSelect();
       renderGaji();
-      document.getElementById('cycleSettingsPanel').classList.add('hidden');
-      saveCloudState();
-      showToast(`Kitaran dikemas kini: ${getCycleLabelText()}`);
+      updateLiveClockAndCountdown();
     });
 
-    document.getElementById('btnToggleLock').addEventListener('click', () => {
-      isLocked = !isLocked;
-      if (isLocked) {
-        expandedDays.clear();
-      }
-      renderCashierWeek();
+    document.getElementById('btnPrevCalMonth').addEventListener('click', () => {
+      const d = new Date(currentCalMonth.year, currentCalMonth.month - 1, 1);
+      currentCalMonth = { year: d.getFullYear(), month: d.getMonth() };
+      populateCalMonthSelect();
+      renderCycleCalendar();
     });
+
+    document.getElementById('btnNextCalMonth').addEventListener('click', () => {
+      const d = new Date(currentCalMonth.year, currentCalMonth.month + 1, 1);
+      currentCalMonth = { year: d.getFullYear(), month: d.getMonth() };
+      populateCalMonthSelect();
+      renderCycleCalendar();
+    });
+
+    document.getElementById('calMonthSelect').addEventListener('change', (e) => {
+      const [y, m] = e.target.value.split('-').map(Number);
+      currentCalMonth = { year: y, month: m };
+      populateCalMonthSelect();
+      renderCycleCalendar();
+    });
+
+    document.getElementById('btnAddRecord').addEventListener('click', () => {
+      if (!isUnlocked) return;
+      const date = document.getElementById('recDate').value;
+      const hours = parseFloat(document.getElementById('recHours').value);
+      const startTime = document.getElementById('recStartTime').value;
+      const endTime = document.getElementById('recEndTime').value;
+      const note = document.getElementById('recNote').value.trim();
+      if (!date || isNaN(hours) || hours <= 0) {
+        showToast('Sila isi tarikh dan jumlah jam yang sah.', 'error');
+        return;
+      }
+      state.workRecords.push({
+        id: 'rec_' + Date.now(),
+        date,
+        hours,
+        startTime,
+        endTime,
+        rate: Number(state.hourlyRate),
+        note
+      });
+      saveState();
+      document.getElementById('recStartTime').value = '17:00';
+      document.getElementById('recEndTime').value = '23:00';
+      document.getElementById('recNote').value = '';
+      updateRecPreview();
+      renderGaji();
+      showToast('Rekod kerja berjaya ditambah!');
+    });
+
     document.getElementById('btnPrevWeek').addEventListener('click', () => {
-      currentWeekStart.setDate(currentWeekStart.getDate() - 7);
-      renderCashierWeek();
+      currentWeekMonday.setDate(currentWeekMonday.getDate() - 7);
+      renderWeeklySchedule();
     });
-    document.getElementById('btnThisWeek').addEventListener('click', () => {
-      currentWeekStart = getMonday(new Date());
-      renderCashierWeek();
-    });
+
     document.getElementById('btnNextWeek').addEventListener('click', () => {
-      currentWeekStart.setDate(currentWeekStart.getDate() + 7);
-      renderCashierWeek();
+      currentWeekMonday.setDate(currentWeekMonday.getDate() + 7);
+      renderWeeklySchedule();
     });
-    document.getElementById('btnExpandAllDays').addEventListener('click', () => {
-      if (isLocked) isLocked = false;
+
+    document.getElementById('btnThisWeek').addEventListener('click', () => {
+      currentWeekMonday = getMonday(new Date());
+      renderWeeklySchedule();
+    });
+
+    document.getElementById('btnExpandAll').addEventListener('click', () => {
+      if (!isUnlocked) { openPinModal(); return; }
       for (let i = 0; i < 7; i++) {
-        const d = new Date(currentWeekStart);
-        d.setDate(d.getDate() + i);
-        expandedDays.add(toISODate(d));
+        const d = new Date(currentWeekMonday);
+        d.setDate(currentWeekMonday.getDate() + i);
+        expandedDays.add(toDateKey(d));
       }
-      renderCashierWeek();
+      renderWeeklySchedule();
     });
-    document.getElementById('btnCollapseAllDays').addEventListener('click', () => {
+
+    document.getElementById('btnCollapseAll').addEventListener('click', () => {
       expandedDays.clear();
-      renderCashierWeek();
+      renderWeeklySchedule();
     });
-    document.getElementById('pastWeekFilter').addEventListener('change', populatePastWeeks);
 
     document.getElementById('btnManageStaff').addEventListener('click', () => {
+      if (!isUnlocked) { openPinModal(); return; }
       renderStaffModal();
       document.getElementById('staffModal').classList.remove('hidden');
-      document.getElementById('staffModal').classList.add('flex');
     });
+
     document.getElementById('btnCloseStaffModal').addEventListener('click', () => {
       document.getElementById('staffModal').classList.add('hidden');
-      document.getElementById('staffModal').classList.remove('flex');
     });
-    document.getElementById('btnAddStaff').addEventListener('click', () => {
-      const inp = document.getElementById('newStaffName');
+
+    document.getElementById('btnAddStaffName').addEventListener('click', () => {
+      const inp = document.getElementById('newStaffNameInput');
       const name = inp.value.trim().toUpperCase();
       if (!name) return;
-      if (!cashierStaff.includes(name)) cashierStaff.push(name);
-      inp.value = '';
-      renderStaffModal();
-      renderCashierWeek();
-      saveCloudState();
-    });
-
-    document.getElementById('btnSyncNow').addEventListener('click', () => {
-      saveCloudState();
-      showToast('Data disegerakkan ke Firebase.');
-    });
-
-    // Mulakan Paparan Awal
-    document.getElementById('recDate').value = toISODate(new Date());
-    populateCycleStartDaySelect();
-    populateCycleSelect();
-    renderGaji();
-    renderCashierToday();
-    renderCashierWeek();
-    populatePastWeeks();
-
-    // Sambung ke Firebase (Auth Anonymous + Firestore Realtime)
-    async function initFirebase() {
-      try {
-        const app = initializeApp(firebaseConfig);
-        const auth = getAuth(app);
-        db = getFirestore(app);
-        const cred = await signInAnonymously(auth);
-        authUser = cred.user;
-        setCloudStatus(true, 'Bersambung ke Firebase (ls-mart-88344)');
-
-        const ref = doc(db, 'artifacts', APP_ID, 'public', 'data', 'appState', 'main');
-        onSnapshot(ref, (snap) => {
-          if (snap.exists()) {
-            const d = snap.data();
-            if (typeof d.hourlyRate === 'number') hourlyRate = d.hourlyRate;
-            if (typeof d.cycleStartDay === 'number' && d.cycleStartDay >= 1 && d.cycleStartDay <= 31) {
-              cycleStartDay = d.cycleStartDay;
-              cycleEndDay = (typeof d.cycleEndDay === 'number' && d.cycleEndDay >= 1 && d.cycleEndDay <= 31)
-                ? d.cycleEndDay
-                : (cycleStartDay === 1 ? 31 : cycleStartDay - 1);
-              currentCycleEnd = getCycleForDate(new Date());
-              populateCycleStartDaySelect();
-              populateCycleSelect();
-            }
-            if (Array.isArray(d.workRecords)) workRecords = d.workRecords;
-            if (Array.isArray(d.cashierStaff) && d.cashierStaff.length) cashierStaff = d.cashierStaff;
-            if (d.cashierSchedule && typeof d.cashierSchedule === 'object') cashierSchedule = d.cashierSchedule;
-            renderGaji();
-            renderCashierToday();
-            renderCashierWeek();
-            populatePastWeeks();
-          }
-        }, (err) => {
-          setCloudStatus(false, 'Mod lokal (' + err.code + ')');
-        });
-      } catch (e) {
-        setCloudStatus(false, 'Mod lokal (Firebase tidak disambung)');
+      if (!state.staffList.includes(name)) {
+        state.staffList.push(name);
+        saveState();
+        renderStaffModal();
+        renderWeeklySchedule();
       }
-    }
-    initFirebase();
+      inp.value = '';
+    });
+
+    // ==================== INISIALISASI ====================
+    document.getElementById('recDate').value = toDateKey(new Date());
+    document.getElementById('recStartTime').value = '17:00';
+    document.getElementById('recEndTime').value = '23:00';
+    document.getElementById('recStartTime').addEventListener('input', updateRecPreview);
+    document.getElementById('recEndTime').addEventListener('input', updateRecPreview);
+    document.getElementById('recHours').addEventListener('input', () => {
+      const hrs = parseFloat(document.getElementById('recHours').value);
+      const prev = document.getElementById('recPreview');
+      if (!isNaN(hrs) && hrs > 0) {
+        const pay = hrs * Number(state.hourlyRate);
+        prev.textContent = `Pratonton: ${hrs.toFixed(2)} jam × RM ${Number(state.hourlyRate).toFixed(2)} = RM ${pay.toFixed(2)}`;
+        prev.classList.remove('hidden');
+      } else {
+        prev.classList.add('hidden');
+      }
+    });
+    populateCycleSelect();
+    populateCalMonthSelect();
+    updateRecPreview();
+    applyLockUI();
+    updateLiveClockAndCountdown();
+    setInterval(updateLiveClockAndCountdown, 1000);
   </script>
 </body>
 </html>
