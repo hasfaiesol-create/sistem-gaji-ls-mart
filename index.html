@@ -345,12 +345,15 @@
   <div id="staffModal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-slate-900 border border-slate-700 rounded-2xl p-5 space-y-4 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-sm font-extrabold text-white">Urus Senarai Staff</h3>
+        <h3 class="text-sm font-extrabold text-white">Urus Senarai Staff & WhatsApp</h3>
         <button id="btnCloseStaffModal" type="button" class="text-slate-400 hover:text-white text-lg leading-none">&times;</button>
       </div>
-      <div class="flex gap-2">
-        <input id="newStaffNameInput" type="text" placeholder="Nama staff baharu" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500" />
-        <button id="btnAddStaffName" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">Tambah</button>
+      <div class="space-y-2">
+        <div class="flex gap-2">
+          <input id="newStaffNameInput" type="text" placeholder="Nama staff baharu" class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500" />
+          <input id="newStaffPhoneInput" type="tel" placeholder="No. WA (cth: 0123456789)" class="w-36 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-white focus:outline-none focus:border-emerald-500" />
+        </div>
+        <button id="btnAddStaffName" type="button" class="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs">+ Tambah Staff</button>
       </div>
       <div id="staffModalList" class="space-y-2 max-h-60 overflow-y-auto"></div>
     </div>
@@ -371,6 +374,7 @@
       cycleEndDay: 20,
       activeClockIn: null, // ISO string
       staffList: ['SANTHIEYAAH', 'FARAH', 'NORINA(PT)', 'HASRUL(PT)', 'RABIATUL(TG)'],
+      staffPhones: {}, // { 'NAMA_STAFF': '60123456789' }
       workRecords: [], // { id, date, hours, startTime, endTime, rate, note }
       schedules: {}, // { 'YYYY-MM-DD': [ { name, shift } ] }
       dayNotes: {} // { 'YYYY-MM-DD': 'teks catatan harian' }
@@ -395,6 +399,7 @@
           ...structuredClone(DEFAULT_STATE),
           ...parsed,
           staffList: Array.isArray(parsed.staffList) && parsed.staffList.length ? parsed.staffList : [...DEFAULT_STATE.staffList],
+          staffPhones: parsed.staffPhones && typeof parsed.staffPhones === 'object' ? parsed.staffPhones : {},
           workRecords: Array.isArray(parsed.workRecords) ? parsed.workRecords : [],
           schedules: parsed.schedules && typeof parsed.schedules === 'object' ? parsed.schedules : {},
           dayNotes: parsed.dayNotes && typeof parsed.dayNotes === 'object' ? parsed.dayNotes : {}
@@ -402,6 +407,20 @@
       } catch (e) {
         return structuredClone(DEFAULT_STATE);
       }
+    }
+
+    function normalizePhoneMY(raw) {
+      let digits = String(raw || '').replace(/\D/g, '');
+      if (!digits) return '';
+      if (digits.startsWith('0')) digits = '60' + digits.slice(1);
+      else if (!digits.startsWith('60') && digits.length >= 9 && digits.length <= 10) digits = '60' + digits;
+      return digits;
+    }
+
+    function getWhatsAppUrl(name) {
+      const phone = normalizePhoneMY((state.staffPhones && state.staffPhones[name]) || '');
+      if (!phone) return null;
+      return `https://wa.me/${phone}`;
     }
 
     function saveState() {
@@ -663,10 +682,15 @@
       }
       container.innerHTML = list.map(r => {
         const cls = getShiftChipClasses(r.shift);
+        const waUrl = r.name ? getWhatsAppUrl(r.name) : null;
+        const waBadge = waUrl
+          ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" title="WhatsApp ${r.name}" class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 border border-emerald-500/40 text-[10px] font-extrabold transition">WA</a>`
+          : '';
         return `
           <div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border ${cls.wrap} text-xs font-bold">
             <span>${r.name || '(Kosong)'}</span>
             <span class="${cls.time}">${r.shift || '-'}</span>
+            ${waBadge}
           </div>
         `;
       }).join('');
@@ -859,10 +883,15 @@
         const chipsHtml = rows.length
           ? rows.map(r => {
               const cls = getShiftChipClasses(r.shift);
+              const waUrl = r.name ? getWhatsAppUrl(r.name) : null;
+              const waBadge = waUrl
+                ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" title="WhatsApp ${r.name}" class="px-1 py-0.5 rounded bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 border border-emerald-500/40 text-[9px] font-extrabold leading-none transition">WA</a>`
+                : '';
               return `
                 <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl border ${cls.wrap} text-[11px] font-bold">
                   <span>${r.name || '(Kosong)'}</span>
                   <span class="${cls.time}">${r.shift || '-'}</span>
+                  ${waBadge}
                 </div>
               `;
             }).join('')
@@ -1007,19 +1036,46 @@
 
     function renderStaffModal() {
       const list = document.getElementById('staffModalList');
-      list.innerHTML = state.staffList.map((name, idx) => `
-        <div class="flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2">
-          <span class="text-xs font-bold text-white">${name}</span>
-          <button type="button" data-del-staff="${idx}" class="text-rose-400 hover:text-rose-300 text-sm font-bold">&times;</button>
-        </div>
-      `).join('');
-      list.querySelectorAll('[data-del-staff]').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const idx = Number(btn.getAttribute('data-del-staff'));
-          state.staffList.splice(idx, 1);
+      if (!state.staffPhones) state.staffPhones = {};
+      list.innerHTML = state.staffList.map((name, idx) => {
+        const phone = state.staffPhones[name] || '';
+        const waUrl = getWhatsAppUrl(name);
+        return `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold text-white truncate">${name}</span>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${waUrl ? `<a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="px-2 py-0.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/40 text-emerald-300 border border-emerald-500/40 text-[10px] font-bold transition">Chat WA</a>` : ''}
+                <button type="button" data-del-staff="${idx}" class="w-6 h-6 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 text-rose-300 text-sm font-bold leading-none">&times;</button>
+              </div>
+            </div>
+            <input type="tel" data-staff-phone="${name}" value="${phone}" placeholder="No. WhatsApp (cth: 0123456789)" class="w-full px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-semibold text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500" />
+          </div>
+        `;
+      }).join('');
+
+      list.querySelectorAll('[data-staff-phone]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const name = inp.getAttribute('data-staff-phone');
+          state.staffPhones[name] = normalizePhoneMY(inp.value);
+          inp.value = state.staffPhones[name];
           saveState();
           renderStaffModal();
           renderWeeklySchedule();
+          renderTodayCashier();
+          showToast(`No. WhatsApp ${name} disimpan.`);
+        });
+      });
+
+      list.querySelectorAll('[data-del-staff]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const idx = Number(btn.getAttribute('data-del-staff'));
+          const removed = state.staffList.splice(idx, 1)[0];
+          if (removed && state.staffPhones) delete state.staffPhones[removed];
+          saveState();
+          renderStaffModal();
+          renderWeeklySchedule();
+          renderTodayCashier();
         });
       });
     }
@@ -1245,15 +1301,23 @@
 
     document.getElementById('btnAddStaffName').addEventListener('click', () => {
       const inp = document.getElementById('newStaffNameInput');
+      const phoneInp = document.getElementById('newStaffPhoneInput');
       const name = inp.value.trim().toUpperCase();
+      const phone = normalizePhoneMY(phoneInp.value);
       if (!name) return;
+      if (!state.staffPhones) state.staffPhones = {};
       if (!state.staffList.includes(name)) {
         state.staffList.push(name);
-        saveState();
-        renderStaffModal();
-        renderWeeklySchedule();
       }
+      if (phone) {
+        state.staffPhones[name] = phone;
+      }
+      saveState();
+      renderStaffModal();
+      renderWeeklySchedule();
+      renderTodayCashier();
       inp.value = '';
+      phoneInp.value = '';
     });
 
     // ==================== INISIALISASI ====================
@@ -1343,7 +1407,7 @@
         let isApplyingRemote = false;
 
         // Simpanan automatik ke cloud setiap kali saveState() dipanggil
-        const originalSaveState = window.saveState || saveState;
+        const originalSaveState = typeof window.saveState === 'function' ? window.saveState : (typeof saveState === 'function' ? saveState : () => {});
         window.saveState = function () {
           originalSaveState();
           if (isApplyingRemote || !auth.currentUser) return;
@@ -1359,7 +1423,9 @@
         };
 
         // Ganti fungsi global saveState dalam skop tetingkap
-        saveState = window.saveState;
+        if (typeof saveState === 'function') {
+          saveState = window.saveState;
+        }
 
         // Dengar perubahan masa nyata (dengan error callback)
         onSnapshot(
@@ -1387,6 +1453,9 @@
                 staffList: Array.isArray(remoteState.staffList) && remoteState.staffList.length
                   ? remoteState.staffList
                   : [...DEFAULT_STATE.staffList],
+                staffPhones: remoteState.staffPhones && typeof remoteState.staffPhones === 'object'
+                  ? remoteState.staffPhones
+                  : {},
                 workRecords: Array.isArray(remoteState.workRecords) ? remoteState.workRecords : [],
                 schedules: remoteState.schedules && typeof remoteState.schedules === 'object' ? remoteState.schedules : {},
                 dayNotes: remoteState.dayNotes && typeof remoteState.dayNotes === 'object' ? remoteState.dayNotes : {}
