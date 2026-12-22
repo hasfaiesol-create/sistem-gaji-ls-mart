@@ -1303,16 +1303,23 @@
     }
 
     async function initCloudSync() {
-      // Pastikan konfigurasi Firebase tersedia
-      if (typeof __firebase_config === 'undefined' || !__firebase_config) {
-        setSyncStatus('sync', 'Mod Lokal (tiada konfigurasi cloud)');
-        return;
-      }
+      // Konfigurasi Firebase projek ls-mart-88344 (untuk GitHub Pages & persekitaran lokal)
+      const DEFAULT_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyCS-qKgWpgoeoRoCvyPjPicmlJ8ukjDZug",
+        authDomain: "ls-mart-88344.firebaseapp.com",
+        projectId: "ls-mart-88344",
+        storageBucket: "ls-mart-88344.firebasestorage.app",
+        messagingSenderId: "394202369957",
+        appId: "1:394202369957:web:290014618c17aab247e24c",
+        measurementId: "G-TRWQEMD9CZ"
+      };
 
       try {
         setSyncStatus('sync', 'Menyambung ke cloud...');
-        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
-        const firebaseConfig = JSON.parse(__firebase_config);
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'ls-mart-88344';
+        const firebaseConfig = (typeof __firebase_config !== 'undefined' && __firebase_config)
+          ? JSON.parse(__firebase_config)
+          : DEFAULT_FIREBASE_CONFIG;
 
         const app = initializeApp(firebaseConfig);
         const auth = getAuth(app);
