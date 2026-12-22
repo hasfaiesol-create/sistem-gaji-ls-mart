@@ -204,6 +204,7 @@
         <!-- Petunjuk Warna Status -->
         <div class="flex flex-wrap items-center gap-2 text-[10px] font-semibold">
           <span class="px-2 py-0.5 rounded border bg-slate-900 border-slate-700 text-emerald-400">Syif Kerja</span>
+          <span class="px-2 py-0.5 rounded border bg-indigo-950/60 border-indigo-500/50 text-indigo-300">FULL</span>
           <span class="px-2 py-0.5 rounded border bg-rose-950/60 border-rose-500/50 text-rose-300">OFF / CUTI / MC</span>
           <span class="px-2 py-0.5 rounded border bg-amber-950/50 border-amber-500/50 text-amber-300">AL / EL / COD</span>
         </div>
@@ -231,6 +232,7 @@
           <option value="8-5PM"></option>
           <option value="12-10PM"></option>
           <option value="6-10PM"></option>
+          <option value="FULL"></option>
           <option value="OFF"></option>
           <option value="CUTI"></option>
           <option value="MC"></option>
@@ -416,6 +418,14 @@
     // Mengesan warna kotak berdasarkan status syif / cuti
     function getShiftBadgeStyle(shiftText) {
       const val = String(shiftText || '').trim().toUpperCase();
+      if (val === 'FULL') {
+        return {
+          box: 'bg-indigo-950/60 border-indigo-500/60',
+          name: 'text-indigo-200',
+          shift: 'text-indigo-300',
+          input: 'bg-indigo-950/45 border-indigo-500/60 text-indigo-300 font-bold'
+        };
+      }
       if (val === 'OFF' || val === 'CUTI' || val === 'MC') {
         return {
           box: 'bg-rose-950/60 border-rose-500/60',
