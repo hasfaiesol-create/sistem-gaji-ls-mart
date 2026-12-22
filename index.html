@@ -1280,5 +1280,132 @@
     updateLiveClockAndCountdown();
     setInterval(updateLiveClockAndCountdown, 1000);
   </script>
+
+  <!-- ==================== INTEGRASI FIREBASE FIRESTORE (AUTO-SYNC) ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+
+    function setSyncStatus(mode, msg) {
+      if (!statusDot || !statusText) return;
+      statusText.textContent = msg;
+      if (mode === 'ok') {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0';
+      } else if (mode === 'sync') {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0';
+      } else {
+        statusDot.className = 'w-2.5 h-2.5 rounded-full bg-rose-400 shrink-0';
+      }
+    }
+
+    async function initCloudSync() {
+      // Pastikan konfigurasi Firebase tersedia
+      if (typeof __firebase_config === 'undefined' || !__firebase_config) {
+        setSyncStatus('sync', 'Mod Lokal (tiada konfigurasi cloud)');
+        return;
+      }
+
+      try {
+        setSyncStatus('sync', 'Menyambung ke cloud...');
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(__firebase_config);
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+
+        // RULE 3: Auth dahulu sebelum sebarang operasi Firestore
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+
+        const user = auth.currentUser;
+        if (!user) {
+          setSyncStatus('err', 'Gagal log masuk cloud');
+          return;
+        }
+
+        // RULE 1: Guna laluan awam yang sah supaya PC & telefon kongsi data yang sama
+        const stateDocRef = doc(db, 'artifacts', appId, 'public', 'data', 'appState', 'main');
+        let isApplyingRemote = false;
+
+        // Simpanan automatik ke cloud setiap kali saveState() dipanggil
+        const originalSaveState = window.saveState || saveState;
+        window.saveState = function () {
+          originalSaveState();
+          if (isApplyingRemote || !auth.currentUser) return;
+          setDoc(stateDocRef, {
+            payload: JSON.stringify(state),
+            updatedAt: new Date().toISOString()
+          }).then(() => {
+            setSyncStatus('ok', 'Data disegerakkan (PC & Telefon)');
+          }).catch((err) => {
+            console.error('Ralat simpan cloud:', err);
+            setSyncStatus('err', 'Gagal segerak ke cloud');
+          });
+        };
+
+        // Ganti fungsi global saveState dalam skop tetingkap
+        saveState = window.saveState;
+
+        // Dengar perubahan masa nyata (dengan error callback)
+        onSnapshot(
+          stateDocRef,
+          (snap) => {
+            if (!snap.exists()) {
+              // Hantar data sedia ada dari PC ke cloud buat kali pertama
+              setDoc(stateDocRef, {
+                payload: JSON.stringify(state),
+                updatedAt: new Date().toISOString()
+              }).catch((err) => console.error('Ralat muat naik awal:', err));
+              setSyncStatus('ok', 'Data PC dimuat naik ke cloud');
+              return;
+            }
+
+            const data = snap.data();
+            if (!data || !data.payload) return;
+
+            try {
+              const remoteState = JSON.parse(data.payload);
+              isApplyingRemote = true;
+              state = {
+                ...structuredClone(DEFAULT_STATE),
+                ...remoteState,
+                staffList: Array.isArray(remoteState.staffList) && remoteState.staffList.length
+                  ? remoteState.staffList
+                  : [...DEFAULT_STATE.staffList],
+                workRecords: Array.isArray(remoteState.workRecords) ? remoteState.workRecords : [],
+                schedules: remoteState.schedules && typeof remoteState.schedules === 'object' ? remoteState.schedules : {},
+                dayNotes: remoteState.dayNotes && typeof remoteState.dayNotes === 'object' ? remoteState.dayNotes : {}
+              };
+              originalSaveState();
+              applyLockUI();
+              updateLiveClockAndCountdown();
+              setSyncStatus('ok', 'Data disegerakkan (PC & Telefon)');
+            } catch (parseErr) {
+              console.error('Ralat baca data cloud:', parseErr);
+            } finally {
+              isApplyingRemote = false;
+            }
+          },
+          (err) => {
+            console.error('Ralat onSnapshot:', err);
+            setSyncStatus('err', 'Sambungan cloud terputus');
+          }
+        );
+      } catch (err) {
+        console.error('Ralat init cloud:', err);
+        setSyncStatus('err', 'Gagal menyambung ke cloud');
+      }
+    }
+
+    initCloudSync();
+  </script>
 </body>
 </html>
